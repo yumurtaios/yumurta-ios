@@ -80,7 +80,7 @@ struct FavoritesView: View {
                     else {
                         List {
                             ForEach(products) { p in
-                                NavigationLink(value: ProductRoute(id: p.id, shopId: p.shopId, shopName: nil)) {
+                                NavigationLink { ProductView(route: ProductRoute(id: p.id, shopId: p.shopId, shopName: nil)) } label: {
                                     HStack(spacing: 12) {
                                         RemoteImage(path: p.photo).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 8))
                                         VStack(alignment: .leading, spacing: 2) {
@@ -96,7 +96,7 @@ struct FavoritesView: View {
                     if shops.isEmpty { EmptyBox(icon: "💔", title: "Нет избранных заведений") }
                     else {
                         List {
-                            ForEach(shops) { s in NavigationLink(value: s) { Label(s.name ?? "—", systemImage: "storefront") } }
+                            ForEach(shops) { s in NavigationLink { ShopView(shop: s) } label: { Label(s.name ?? "—", systemImage: "storefront") } }
                                 .onDelete { idx in Task { await removeShops(idx) } }
                         }
                     }
@@ -104,7 +104,6 @@ struct FavoritesView: View {
             }
         }
         .navigationTitle("Избранное").navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
         .task { await load() }
     }
 

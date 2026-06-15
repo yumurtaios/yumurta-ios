@@ -12,6 +12,7 @@ struct ShopView: View {
     @State private var complaintDone = false
     @State private var isFavorite = false
     @State private var services: [ServiceItem] = []
+    @State private var showDetails = false
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -50,6 +51,15 @@ struct ShopView: View {
                             }
                         }
                         if let hrs = detail?.hours, !hrs.isEmpty {
+                            Button { withAnimation { showDetails.toggle() } } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "clock")
+                                    Text(showDetails ? "Скрыть график работы" : "Подробнее")
+                                    Image(systemName: showDetails ? "chevron.up" : "chevron.down").font(.caption2)
+                                }.font(.subheadline).foregroundColor(Brand.accent)
+                            }
+                        }
+                        if showDetails, let hrs = detail?.hours, !hrs.isEmpty {
                             HStack(alignment: .top, spacing: 10) {
                                 Image(systemName: "clock").foregroundColor(Brand.accent)
                                 VStack(alignment: .leading, spacing: 2) {

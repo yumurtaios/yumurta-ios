@@ -16,6 +16,19 @@ struct HomeView: View {
                 else if let e = error { ErrorBox(message: e) { Task { await load() } } }
                 else {
                     ScrollView {
+                        NavigationLink { CatalogView() } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "square.grid.2x2.fill").foregroundColor(.white)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Каталог").font(.headline).foregroundColor(.white)
+                                    Text("Все товары и услуги города").font(.caption).foregroundColor(.white.opacity(0.9))
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").foregroundColor(.white)
+                            }
+                            .padding(14).background(Brand.accent).clipShape(RoundedRectangle(cornerRadius: 16))
+                            .padding(.horizontal).padding(.top, 8)
+                        }.buttonStyle(.plain)
                         if !banners.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
@@ -97,6 +110,9 @@ struct ShopCard: View {
                         if let r = shop.rating { Label(String(format: "%.1f", r), systemImage: "star.fill").font(.caption).foregroundColor(.orange) }
                         if let t = shop.deliveryTime { Text(t).font(.caption).foregroundColor(.secondary) }
                         if let cat = shop.category { Text(cat).font(.caption).foregroundColor(.secondary) }
+                    }
+                    if let addr = shop.address, !addr.isEmpty {
+                        Label(addr, systemImage: "mappin.and.ellipse").font(.caption).foregroundColor(.secondary).lineLimit(1)
                     }
                 }
                 Spacer()

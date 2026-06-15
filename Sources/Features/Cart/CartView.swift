@@ -26,10 +26,11 @@ struct CartView: View {
                                         Text(Money.rub(line.unitPrice)).font(.caption).foregroundColor(.secondary)
                                     }
                                     Spacer()
-                                    Stepper(value: Binding(get: { line.qty },
-                                        set: { $0 > line.qty ? cart.inc(line.key) : cart.dec(line.key) }),
-                                        in: 0...99) { Text("\(line.qty)").bold() }
-                                        .labelsHidden().fixedSize()
+                                    HStack(spacing: 14) {
+                                        Button { cart.dec(line.key) } label: { Image(systemName: "minus.circle.fill").font(.title3) }
+                                        Text("\(line.qty)").bold().frame(minWidth: 22)
+                                        Button { cart.inc(line.key) } label: { Image(systemName: "plus.circle.fill").font(.title3) }
+                                    }.buttonStyle(.plain).foregroundColor(Brand.accent)
                                 }
                             }
                         }
