@@ -18,7 +18,7 @@ struct ShopView: View {
             else if let e = error { ErrorBox(message: e) { Task { await load() } } }
             else {
                 ScrollView {
-                    RemoteImage(path: detail?.cover ?? shop.cover ?? shop.logo).frame(height: 180).frame(maxWidth: .infinity).clipped()
+                    RemoteImage(path: detail?.cover ?? detail?.banner ?? shop.cover ?? shop.banner ?? shop.logo).frame(height: 180).frame(maxWidth: .infinity).clipped()
                     VStack(alignment: .leading, spacing: 8) {
                         Text(detail?.name ?? shop.name ?? "—").font(.title2).bold()
                         if let d = detail?.description, !d.isEmpty { Text(d).font(.subheadline).foregroundColor(.secondary) }

@@ -21,33 +21,33 @@ struct Banner: Codable, Identifiable { let id: Int; let image: String?; let link
 struct Category: Codable, Identifiable, Hashable { let id: Int; let name: String?; let image: String? }
 
 struct Shop: Codable, Identifiable, Hashable {
-    let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?
-    let rating: Double?; let category: String?; let deliveryTime: String?; let isOpen: Bool?; let shopMode: String?
+    let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?; let banner: String?
+    @LenientDouble var rating: Double?; let category: String?; let deliveryTime: String?; let isOpen: Bool?; let shopMode: String?
 }
 struct ShopDetail: Codable, Identifiable {
-    let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?
-    let description: String?; let address: String?; let rating: Double?
-    let deliveryFee: Double?; let minOrder: Double?; let deliveryTime: String?; let categories: [Category]?
+    let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?; let banner: String?
+    let description: String?; let address: String?; @LenientDouble var rating: Double?
+    @LenientDouble var deliveryFee: Double?; @LenientDouble var minOrder: Double?; let deliveryTime: String?; let categories: [Category]?
 }
 struct Product: Codable, Identifiable, Hashable {
-    let id: Int; let name: String?; let price: Double?; let oldPrice: Double?
+    let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
     let description: String?; let photo: String?; let categoryId: Int?; let hasMods: Bool?; let shopId: Int?
 }
 struct ProductDetail: Codable, Identifiable {
-    let id: Int; let name: String?; let price: Double?; let oldPrice: Double?
+    let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
     let description: String?; let photos: [String]?; let modifierGroups: [ModifierGroup]?; let shopId: Int?; let shopName: String?
 }
 struct ModifierGroup: Codable, Identifiable {
     let id: Int; let name: String?; let type: String?; let isRequired: Bool?
     let minQty: Int?; let maxQty: Int?; let options: [ModifierOption]?
 }
-struct ModifierOption: Codable, Identifiable, Hashable { let id: Int; let name: String?; let price: Double? }
+struct ModifierOption: Codable, Identifiable, Hashable { let id: Int; let name: String?; @LenientDouble var price: Double? }
 
-struct Profile: Codable { let id: Int?; let name: String?; let phone: String?; let email: String?; let bonusBalance: Double? }
+struct Profile: Codable { let id: Int?; let name: String?; let phone: String?; let email: String?; @LenientDouble var bonusBalance: Double? }
 struct Address: Codable, Identifiable {
     let id: Int; let label: String?; let city: String?; let street: String?; let house: String?
     let apartment: String?; let entrance: String?; let floor: String?
-    let lat: Double?; let lng: Double?; let isDefault: Int?
+    @LenientDouble var lat: Double?; @LenientDouble var lng: Double?; let isDefault: Int?
     var display: String {
         [city, street, house.map { "д. \($0)" }, apartment.map { "кв. \($0)" }]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -56,28 +56,28 @@ struct Address: Codable, Identifiable {
 }
 
 struct Order: Codable, Identifiable {
-    let id: Int; let dailyNumber: Int?; let status: String?; let total: Double?
+    let id: Int; let dailyNumber: Int?; let status: String?; @LenientDouble var total: Double?
     let createdAt: String?; let shopName: String?; let shopLogo: String?
 }
 struct OrderItem: Codable, Identifiable {
     var id: Int { (productId ?? 0) &* 100000 &+ (qty ?? 0) }
-    let productId: Int?; let name: String?; let qty: Int?; let price: Double?
+    let productId: Int?; let name: String?; let qty: Int?; @LenientDouble var price: Double?
 }
 struct OrderDetail: Codable, Identifiable {
-    let id: Int; let dailyNumber: Int?; let status: String?; let total: Double?
+    let id: Int; let dailyNumber: Int?; let status: String?; @LenientDouble var total: Double?
     let deliveryType: String?; let paymentType: String?; let address: String?
     let createdAt: String?; let shopName: String?; let items: [OrderItem]?
 }
 struct TrackData: Codable {
-    let status: String?; let courierLat: Double?; let courierLng: Double?
+    let status: String?; @LenientDouble var courierLat: Double?; @LenientDouble var courierLng: Double?
     let courierName: String?; let courierPhone: String?; let etaMinutes: Int?
 }
 struct ChatMessage: Codable, Identifiable {
     let id: Int?; let message: String?; let sender: String?; let createdAt: String?
     var stableId: String { "\(id ?? 0)-\(createdAt ?? "")" }
 }
-struct BonusInfo: Codable { let balance: Double?; let history: [BonusRow]? }
-struct BonusRow: Codable, Identifiable { let id: Int?; let amount: Double?; let reason: String?; let createdAt: String?
+struct BonusInfo: Codable { @LenientDouble var balance: Double?; let history: [BonusRow]? }
+struct BonusRow: Codable, Identifiable { let id: Int?; @LenientDouble var amount: Double?; let reason: String?; let createdAt: String?
     var stableId: Int { id ?? 0 } }
 struct AppNotification: Codable, Identifiable { let id: Int; let type: String?; let title: String?; let body: String?; let isRead: Int?; let createdAt: String?
     var read: Bool { (isRead ?? 0) > 0 } }
@@ -86,34 +86,34 @@ struct OrderCreateResult: Codable { let id: Int?; let dailyNumber: Int? }
 // ---- Возвраты ----
 struct ReturnItem: Codable, Identifiable {
     let id: Int; let orderId: Int?; let type: String?; let reasonCode: String?
-    let status: String?; let refundAmount: Double?; let createdAt: String?; let shop: String?
+    let status: String?; @LenientDouble var refundAmount: Double?; let createdAt: String?; let shop: String?
 }
 struct ReturnEligibility: Codable { let eligible: Bool?; let windowHours: Int?; let reason: String? }
 
 // ---- Вакансии ----
 struct Job: Codable, Identifiable {
     let id: Int; let title: String?; let category: String?
-    let salaryFrom: Double?; let salaryTo: Double?; let employmentType: String?
+    @LenientDouble var salaryFrom: Double?; @LenientDouble var salaryTo: Double?; let employmentType: String?
     let experience: String?; let schedule: String?; let shop: String?
 }
 struct JobDetail: Codable, Identifiable {
     let id: Int; let title: String?; let category: String?
-    let salaryFrom: Double?; let salaryTo: Double?; let description: String?; let requirements: String?
+    @LenientDouble var salaryFrom: Double?; @LenientDouble var salaryTo: Double?; let description: String?; let requirements: String?
     let schedule: String?; let employmentType: String?; let experience: String?
     let shop: String?; let shopAddress: String?
 }
 
 // ---- Услуги / запись ----
-struct Master: Codable, Identifiable { let id: Int; let name: String?; let photoWebp: String?; let bio: String?; let rating: Double? }
+struct Master: Codable, Identifiable { let id: Int; let name: String?; let photoWebp: String?; let bio: String?; @LenientDouble var rating: Double? }
 struct ServiceItem: Codable, Identifiable {
     let id: Int; let masterId: Int?; let name: String?; let description: String?
-    let durationMin: Int?; let price: Double?
+    let durationMin: Int?; @LenientDouble var price: Double?
 }
 struct ServicesResponse: Codable { let masters: [Master]?; let services: [ServiceItem]? }
 struct Slot: Codable, Identifiable { let id: Int; let timeStart: String?; let timeEnd: String? }
 
 // ---- Подарочные карты ----
-struct GiftCard: Codable { let code: String?; let balance: Double?; let status: String?; let expiresAt: String? }
+struct GiftCard: Codable { let code: String?; @LenientDouble var balance: Double?; let status: String?; let expiresAt: String? }
 
 // ---- Заявки / отклики ----
 struct Application: Codable, Identifiable { let id: Int; let status: String?; let title: String?; let shop: String?; let createdAt: String? }

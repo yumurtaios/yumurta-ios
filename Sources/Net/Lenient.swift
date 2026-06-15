@@ -1,0 +1,29 @@
+import Foundation
+
+/// Сервер (PHP/MySQL DECIMAL) отдаёт десятичные значения строками: "4.00", "350.00".
+/// Этот property wrapper декодирует Double? и из числа, и из строки, и из null —
+/// чтобы строгий JSONDecoder в Swift не ронял весь объект.
+@propertyWrapper
+struct LenientDouble: Codable, Hashable {
+    var wrappedValue: Double?
+    init(wrappedValue: Double?) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { wrappedValue = nil }
+        else if let d = try? c.decode(Double.self) { wrappedValue = d }
+        else if let i = try? c.decode(Int.self) { wrappedValue = Double(i) }
+        else if let s = try? c.decode(String.self) { wrappedValue = Double(s) }
+        else { wrappedValue = nil }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(wrappedValue)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Чтобы отсутствующий ключ давал nil, а не ошибку «keyNotFound».
+    func decode(_ type: LenientDouble.Type, forKey key: Key) throws -> LenientDouble {
+        (try? decodeIfPresent(type, forKey: key)) ?? LenientDouble(wrappedValue: nil)
+    }
+}

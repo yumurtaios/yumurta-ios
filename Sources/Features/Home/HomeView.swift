@@ -87,7 +87,7 @@ struct ShopCard: View {
     let shop: Shop
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            RemoteImage(path: shop.cover ?? shop.logo).frame(height: 150).frame(maxWidth: .infinity).clipped()
+            RemoteImage(path: shop.cover ?? shop.banner ?? shop.logo).frame(height: 150).frame(maxWidth: .infinity).clipped()
             HStack(spacing: 12) {
                 RemoteImage(path: shop.logo).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 2) {
