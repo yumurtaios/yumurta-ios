@@ -5,7 +5,7 @@ options:
 packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
-    minVersion: 10.20.0
+    from: "10.20.0"
 targets:
   YumurtaClient:
     type: application
