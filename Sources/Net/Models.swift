@@ -40,7 +40,7 @@ struct Product: Codable, Identifiable, Hashable {
 }
 struct ProductDetail: Codable, Identifiable {
     let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
-    let description: String?; let photos: [MediaPhoto]?; let modifierGroups: [ModifierGroup]?; @LenientInt var shopId: Int?; let shopName: String?
+    let description: String?; let photos: [MediaPhoto]?; let modifierGroups: [ModifierGroup]?; @LenientInt var shopId: Int?; let shopName: String?; let shopSlug: String?
 }
 struct ModifierGroup: Codable, Identifiable {
     let id: Int; let name: String?; let type: String?; @LenientBool var isRequired: Bool?

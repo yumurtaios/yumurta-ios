@@ -53,7 +53,11 @@ struct HomeView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showCityPicker = true } label: {
-                        Label(session.cityName ?? "Город", systemImage: "mappin.and.ellipse").font(.subheadline)
+                        HStack(spacing: 4) {
+                            Image(systemName: "mappin.and.ellipse")
+                            Text(session.cityName ?? "Город")
+                            Image(systemName: "chevron.down").font(.caption2)
+                        }.font(.subheadline)
                     }
                 }
             }

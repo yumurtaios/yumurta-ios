@@ -72,7 +72,19 @@ struct CatalogView: View {
     }
 
     private func load() async {
-        items = (try? await API.shared.list("api/v1/catalog")) ?? []
+        loading = true
+        var all: [CatalogItem] = []
+        var q: [String: String] = [:]
+        if let cid = Session.shared.cityId { q["city_id"] = String(cid) }
+        var page = 1
+        while page <= 30 {                         // предохранитель от бесконечного цикла
+            q["page"] = String(page)
+            let batch: [CatalogItem] = (try? await API.shared.list("api/v1/catalog", query: q)) ?? []
+            all += batch
+            if batch.count < 20 { break }          // последняя страница
+            page += 1
+        }
+        items = all
         loading = false
     }
 }

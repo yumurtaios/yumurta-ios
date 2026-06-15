@@ -27,6 +27,18 @@ struct ProductView: View {
                         Text(d.name ?? "—").font(.title2).bold()
                         Text(Money.rub(d.price)).font(.title3).bold().foregroundColor(Brand.accent)
                         if let desc = d.description, !desc.isEmpty { Text(desc).foregroundColor(.secondary) }
+                        if let sname = d.shopName, !sname.isEmpty {
+                            NavigationLink {
+                                ShopView(shop: Shop(id: d.shopId ?? 0, slug: d.shopSlug, name: d.shopName, logo: nil, cover: nil, banner: nil, rating: nil, category: nil, deliveryTime: nil, isOpen: nil, shopMode: nil, address: nil))
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "storefront.fill").foregroundColor(Brand.accent)
+                                    Text(sname).bold().foregroundColor(Brand.accent)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundColor(.secondary)
+                                }.padding(12).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 12))
+                            }.buttonStyle(.plain)
+                        }
                         ForEach(d.modifierGroups ?? []) { g in
                             Divider()
                             Text((g.name ?? "Добавки").uppercased()).font(.caption).bold().foregroundColor(.secondary)
