@@ -118,7 +118,7 @@ struct ServiceItem: Codable, Identifiable {
 struct ServicesResponse: Codable { let masters: [Master]?; let services: [ServiceItem]? }
 struct CatalogItem: Codable, Hashable {
     let id: Int; let name: String?; @LenientDouble var price: Double?
-    let type: String?; let shopName: String?; let shopSlug: String?; let photo: String?
+    let type: String?; let shopName: String?; let shopSlug: String?; let photo: String?; let category: String?
     var uid: String { "\(type ?? "p")-\(id)" }
 }
 struct Slot: Codable, Identifiable { let id: Int; let timeStart: String?; let timeEnd: String? }

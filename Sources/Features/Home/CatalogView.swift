@@ -1,33 +1,44 @@
 import SwiftUI
 
-/// Общий каталог: все товары и услуги города. GET /api/v1/catalog
+/// Общий каталог города: товары и услуги плиткой 2-в-ряд с фильтром по категориям.
 struct CatalogView: View {
     @State private var items: [CatalogItem] = []
     @State private var loading = true
-    @State private var filter = 0   // 0 — все, 1 — товары, 2 — услуги
+    @State private var selectedCat: String? = nil   // nil = «Все»
 
-    private var shown: [CatalogItem] {
-        switch filter {
-        case 1: return items.filter { $0.type == "product" }
-        case 2: return items.filter { $0.type == "service" }
-        default: return items
+    private let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+
+    private var categories: [String] {
+        var seen: [String] = []
+        for it in items {
+            if let c = it.category, !c.isEmpty, !seen.contains(c) { seen.append(c) }
         }
+        return seen
+    }
+    private var shown: [CatalogItem] {
+        guard let c = selectedCat else { return items }
+        return items.filter { $0.category == c }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $filter) {
-                Text("Все").tag(0)
-                Text("Товары").tag(1)
-                Text("Услуги").tag(2)
-            }.pickerStyle(.segmented).padding()
+            if !categories.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chip("Все", active: selectedCat == nil) { selectedCat = nil }
+                        ForEach(categories, id: \.self) { c in
+                            chip(c, active: selectedCat == c) { selectedCat = c }
+                        }
+                    }.padding(.horizontal).padding(.vertical, 8)
+                }
+            }
             Group {
                 if loading { LoadingView() }
                 else if shown.isEmpty { EmptyBox(icon: "🛍", title: "Пока пусто") }
                 else {
                     ScrollView {
-                        LazyVStack(spacing: 10) {
-                            ForEach(shown, id: \.uid) { it in row(it) }
+                        LazyVGrid(columns: cols, spacing: 12) {
+                            ForEach(shown, id: \.uid) { it in tile(it) }
                         }.padding()
                     }
                 }
@@ -38,32 +49,41 @@ struct CatalogView: View {
         .task { await load() }
     }
 
-    @ViewBuilder private func row(_ it: CatalogItem) -> some View {
-        if it.type == "service" {
-            NavigationLink { ShopView(shop: catalogShop(it)) } label: { card(it, service: true) }.buttonStyle(.plain)
-        } else {
-            NavigationLink { ProductView(route: ProductRoute(id: it.id, shopId: nil, shopName: it.shopName)) } label: { card(it, service: false) }.buttonStyle(.plain)
+    private func chip(_ title: String, active: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Text(title).font(.subheadline).bold()
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(active ? Brand.accent : Brand.card)
+                .foregroundColor(active ? .white : Brand.text)
+                .clipShape(Capsule())
         }
     }
 
-    private func card(_ it: CatalogItem, service: Bool) -> some View {
-        HStack(spacing: 12) {
-            RemoteImage(path: it.photo).frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(it.name ?? "—").font(.subheadline).bold().foregroundColor(Brand.text).lineLimit(2)
-                HStack(spacing: 6) {
-                    if service {
-                        Text("Услуга").font(.caption2).bold().foregroundColor(Brand.accent)
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Brand.accent.opacity(0.15)).clipShape(Capsule())
-                    }
-                    Text(it.shopName ?? "").font(.caption).foregroundColor(.secondary).lineLimit(1)
+    @ViewBuilder private func tile(_ it: CatalogItem) -> some View {
+        if it.type == "service" {
+            NavigationLink { ShopView(shop: catalogShop(it)) } label: { tileBody(it, service: true) }.buttonStyle(.plain)
+        } else {
+            NavigationLink { ProductView(route: ProductRoute(id: it.id, shopId: nil, shopName: it.shopName)) } label: { tileBody(it, service: false) }.buttonStyle(.plain)
+        }
+    }
+
+    private func tileBody(_ it: CatalogItem, service: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                RemoteImage(path: it.photo).frame(height: 150).frame(maxWidth: .infinity).clipped()
+                if service {
+                    Text("Услуга").font(.caption2).bold().foregroundColor(.white)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Brand.accent).clipShape(Capsule()).padding(8)
                 }
             }
-            Spacer(minLength: 0)
-            Text(Money.rub(it.price)).bold().foregroundColor(Brand.text)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(it.name ?? "—").font(.subheadline).bold().foregroundColor(Brand.text)
+                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                Text(Money.rub(it.price)).font(.subheadline).bold().foregroundColor(Brand.accent)
+            }.padding(10)
         }
-        .padding(12).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14))
+        .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14))
     }
 
     private func catalogShop(_ it: CatalogItem) -> Shop {
@@ -77,11 +97,11 @@ struct CatalogView: View {
         var q: [String: String] = [:]
         if let cid = Session.shared.cityId { q["city_id"] = String(cid) }
         var page = 1
-        while page <= 30 {                         // предохранитель от бесконечного цикла
+        while page <= 30 {
             q["page"] = String(page)
             let batch: [CatalogItem] = (try? await API.shared.list("api/v1/catalog", query: q)) ?? []
             all += batch
-            if batch.count < 20 { break }          // последняя страница
+            if batch.count < 20 { break }
             page += 1
         }
         items = all
