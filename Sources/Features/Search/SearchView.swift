@@ -1,0 +1,55 @@
+import SwiftUI
+
+struct SearchResult: Decodable { let shops: [Shop]?; let products: [Product]? }
+
+struct SearchView: View {
+    @State private var q = ""
+    @State private var shops: [Shop] = []
+    @State private var products: [Product] = []
+    @State private var loading = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !shops.isEmpty {
+                    Section("Заведения") {
+                        ForEach(shops) { s in
+                            NavigationLink(value: s) { Label(s.name ?? "—", systemImage: "storefront") }
+                        }
+                    }
+                }
+                if !products.isEmpty {
+                    Section("Блюда") {
+                        ForEach(products) { p in
+                            NavigationLink(value: ProductRoute(id: p.id, shopId: p.shopId, shopName: nil)) {
+                                HStack {
+                                    RemoteImage(path: p.photo).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 8))
+                                    Text(p.name ?? "—"); Spacer(); Text(Money.rub(p.price)).foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                if !loading && q.count >= 2 && shops.isEmpty && products.isEmpty {
+                    Text("Ничего не найдено").foregroundColor(.secondary)
+                }
+            }
+            .overlay { if loading { LoadingView() } }
+            .navigationTitle("Поиск")
+            .navigationDestination(for: Shop.self) { ShopView(shop: $0) }
+            .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
+            .searchable(text: $q, prompt: "Блюда и заведения")
+            .onChange(of: q) { _ in Task { await search() } }
+        }
+    }
+    private func search() async {
+        let query = q.trimmingCharacters(in: .whitespaces)
+        guard query.count >= 2 else { shops = []; products = []; return }
+        loading = true
+        do {
+            let r: SearchResult = try await API.shared.get("api/v1/search/smart", query: ["q": query])
+            shops = r.shops ?? []; products = r.products ?? []
+        } catch { shops = []; products = [] }
+        loading = false
+    }
+}

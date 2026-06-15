@@ -1,0 +1,91 @@
+import SwiftUI
+
+struct ProductRoute: Hashable { let id: Int; let shopId: Int?; let shopName: String? }
+
+struct ProductView: View {
+    let route: ProductRoute
+    @EnvironmentObject var cart: Cart
+    @Environment(\.dismiss) var dismiss
+    @State private var detail: ProductDetail?
+    @State private var selected: Set<Int> = []
+    @State private var loading = true
+    @State private var error: String?
+    @State private var added = false
+    @State private var isFav = false
+
+    var body: some View {
+        Group {
+            if loading { LoadingView() }
+            else if let e = error { ErrorBox(message: e) { Task { await load() } } }
+            else if let d = detail {
+                ScrollView {
+                    TabView {
+                        ForEach(d.photos ?? [], id: \.self) { ph in RemoteImage(path: ph).frame(maxWidth: .infinity) }
+                    }.tabViewStyle(.page).frame(height: 280).background(Color(.tertiarySystemFill))
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(d.name ?? "—").font(.title2).bold()
+                        Text(Money.rub(d.price)).font(.title3).bold().foregroundColor(Brand.accent)
+                        if let desc = d.description, !desc.isEmpty { Text(desc).foregroundColor(.secondary) }
+                        ForEach(d.modifierGroups ?? []) { g in
+                            Divider()
+                            Text((g.name ?? "Добавки").uppercased()).font(.caption).bold().foregroundColor(.secondary)
+                            ForEach(g.options ?? []) { opt in
+                                Button { toggle(opt.id) } label: {
+                                    HStack {
+                                        Image(systemName: selected.contains(opt.id) ? "checkmark.circle.fill" : "circle")
+                                            .foregroundColor(selected.contains(opt.id) ? Brand.accent : .secondary)
+                                        Text(opt.name ?? "").foregroundColor(Brand.text)
+                                        Spacer()
+                                        if let pr = opt.price, pr > 0 { Text("+\(Money.rub(pr))").foregroundColor(.secondary) }
+                                    }
+                                }
+                            }
+                        }
+                    }.padding()
+                }
+                .safeAreaInset(edge: .bottom) { addBar(d) }
+            }
+        }
+        .navigationTitle(route.shopName ?? "").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) {
+            Button { toggleFav() } label: { Image(systemName: isFav ? "heart.fill" : "heart").foregroundColor(Brand.accent) }
+        } }
+        .task { if loading { await load() }; await loadFav() }
+    }
+
+    private func addBar(_ d: ProductDetail) -> some View {
+        let extra = (d.modifierGroups ?? []).flatMap { $0.options ?? [] }.filter { selected.contains($0.id) }.reduce(0) { $0 + ($1.price ?? 0) }
+        return Button {
+            let opts = (d.modifierGroups ?? []).flatMap { $0.options ?? [] }
+            cart.add(product: d, modifierIds: Array(selected), options: opts,
+                     shopId: route.shopId ?? d.shopId ?? 0, shopName: route.shopName ?? d.shopName)
+            added = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() }
+        } label: {
+            Text(added ? "Добавлено ✓" : "Добавить в корзину — \(Money.rub((d.price ?? 0) + extra))")
+                .bold().frame(maxWidth: .infinity).padding()
+                .background(added ? Brand.green : Brand.accent).foregroundColor(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+        }.padding().background(.bar)
+    }
+
+    private func toggle(_ id: Int) { if selected.contains(id) { selected.remove(id) } else { selected.insert(id) } }
+
+    private func loadFav() async {
+        if let ids: [Int] = try? await API.shared.list("api/v1/product-favorites/ids") { isFav = ids.contains(route.id) }
+    }
+    private func toggleFav() {
+        isFav.toggle()
+        Task {
+            if isFav { try? await API.shared.postVoid("api/v1/product-favorites/\(route.id)") }
+            else { try? await API.shared.deleteVoid("api/v1/product-favorites/\(route.id)") }
+        }
+    }
+    private func load() async {
+        loading = true; error = nil
+        do { detail = try await API.shared.get("api/v1/products/\(route.id)") }
+        catch { self.error = error.localizedDescription }
+        loading = false
+    }
+}

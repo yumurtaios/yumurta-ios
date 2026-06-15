@@ -1,0 +1,48 @@
+workflows:
+  ios-unsigned:
+    name: Yumurta iOS — неподписанный IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "YumurtaClient.xcodeproj"
+        XCODE_SCHEME: "YumurtaClient"
+    scripts:
+      - name: Установить XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Сгенерировать Xcode-проект из project.yml
+        script: |
+          xcodegen generate
+      - name: Подтянуть Swift-пакеты (Firebase)
+        script: |
+          xcodebuild -resolvePackageDependencies \
+            -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" || true
+      - name: Собрать без подписи (.app)
+        script: |
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            clean build
+      - name: Упаковать в неподписанный .ipa
+        script: |
+          APP_DIR="build/Build/Products/Release-iphoneos"
+          APP_NAME=$(ls "$APP_DIR" | grep '\.app$' | head -1)
+          echo "Собрано приложение: $APP_NAME"
+          cd "$APP_DIR"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP_NAME" Payload/
+          zip -r -y "$CM_BUILD_DIR/YumurtaClient-unsigned.ipa" Payload >/dev/null
+          echo "IPA готов: YumurtaClient-unsigned.ipa"
+    artifacts:
+      - "*.ipa"
+      - /tmp/xcodebuild_logs/*.log

@@ -1,0 +1,53 @@
+import SwiftUI
+
+@main
+struct YumurtaApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @StateObject private var session = Session.shared
+    @StateObject private var cart = Cart.shared
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(session)
+                .environmentObject(cart)
+                .tint(Brand.accent)
+        }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject var cart: Cart
+    @State private var tab = 0
+    @State private var locked = UserDefaults.standard.bool(forKey: "biometricLock")
+
+    var body: some View {
+        ZStack {
+            TabView(selection: $tab) {
+                HomeView().tabItem { Label("Главная", systemImage: "house.fill") }.tag(0)
+                SearchView().tabItem { Label("Поиск", systemImage: "magnifyingglass") }.tag(1)
+                CartView().tabItem { Label("Корзина", systemImage: "cart.fill") }.tag(2)
+                    .badge(cart.count == 0 ? 0 : cart.count)
+                OrdersView().tabItem { Label("Заказы", systemImage: "bag.fill") }.tag(3)
+                ProfileView().tabItem { Label("Профиль", systemImage: "person.fill") }.tag(4)
+            }
+            if locked { LockView(locked: $locked) }
+        }
+        .task { Task { await Push.shared.registerIfPossible() } }
+    }
+}
+
+struct LockView: View {
+    @Binding var locked: Bool
+    var body: some View {
+        ZStack {
+            Color(.systemBackground).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Image(systemName: "faceid").font(.system(size: 56)).foregroundColor(Brand.accent)
+                Text("Yumurta заблокирован").font(.headline)
+                Button("Разблокировать") { unlock() }.buttonStyle(.borderedProminent).tint(Brand.accent)
+            }
+        }
+        .task { unlock() }
+    }
+    private func unlock() { Task { if await Biometric.authenticate() { locked = false } } }
+}
