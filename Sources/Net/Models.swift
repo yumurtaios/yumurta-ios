@@ -26,8 +26,13 @@ struct Shop: Codable, Identifiable, Hashable {
 }
 struct ShopDetail: Codable, Identifiable {
     let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?; let banner: String?
-    let description: String?; let address: String?; @LenientDouble var rating: Double?
+    let description: String?; let address: String?; let phone: String?; @LenientDouble var rating: Double?
+    @LenientDouble var lat: Double?; @LenientDouble var lng: Double?; let hours: [ShopHour]?
     @LenientDouble var deliveryFee: Double?; @LenientDouble var minOrder: Double?; let deliveryTime: String?; let categories: [Category]?
+}
+struct ShopHour: Codable, Hashable, Identifiable {
+    var id: Int { dayOfWeek ?? 0 }
+    let dayOfWeek: Int?; let openTime: String?; let closeTime: String?; let isClosed: Int?
 }
 struct Product: Codable, Identifiable, Hashable {
     let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
@@ -35,13 +40,14 @@ struct Product: Codable, Identifiable, Hashable {
 }
 struct ProductDetail: Codable, Identifiable {
     let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
-    let description: String?; let photos: [String]?; let modifierGroups: [ModifierGroup]?; let shopId: Int?; let shopName: String?
+    let description: String?; let photos: [MediaPhoto]?; let modifierGroups: [ModifierGroup]?; let shopId: Int?; let shopName: String?
 }
 struct ModifierGroup: Codable, Identifiable {
-    let id: Int; let name: String?; let type: String?; let isRequired: Bool?
+    let id: Int; let name: String?; let type: String?; @LenientBool var isRequired: Bool?
     let minQty: Int?; let maxQty: Int?; let options: [ModifierOption]?
 }
 struct ModifierOption: Codable, Identifiable, Hashable { let id: Int; let name: String?; @LenientDouble var price: Double? }
+struct MediaPhoto: Codable, Hashable { let pathWebp: String? }
 
 struct Profile: Codable { let id: Int?; let name: String?; let phone: String?; let email: String?; @LenientDouble var bonusBalance: Double? }
 struct Address: Codable, Identifiable {

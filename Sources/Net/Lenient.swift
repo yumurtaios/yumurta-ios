@@ -21,9 +21,31 @@ struct LenientDouble: Codable, Hashable {
     }
 }
 
+/// Сервер отдаёт булевы как 0/1 (Int) или "0"/"1" (строки). Принимаем всё.
+@propertyWrapper
+struct LenientBool: Codable, Hashable {
+    var wrappedValue: Bool?
+    init(wrappedValue: Bool?) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { wrappedValue = nil }
+        else if let b = try? c.decode(Bool.self) { wrappedValue = b }
+        else if let i = try? c.decode(Int.self) { wrappedValue = i != 0 }
+        else if let s = try? c.decode(String.self) { wrappedValue = (s == "1" || s.lowercased() == "true") }
+        else { wrappedValue = nil }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(wrappedValue)
+    }
+}
+
 extension KeyedDecodingContainer {
     /// Чтобы отсутствующий ключ давал nil, а не ошибку «keyNotFound».
     func decode(_ type: LenientDouble.Type, forKey key: Key) throws -> LenientDouble {
         (try? decodeIfPresent(type, forKey: key)) ?? LenientDouble(wrappedValue: nil)
+    }
+    func decode(_ type: LenientBool.Type, forKey key: Key) throws -> LenientBool {
+        (try? decodeIfPresent(type, forKey: key)) ?? LenientBool(wrappedValue: nil)
     }
 }

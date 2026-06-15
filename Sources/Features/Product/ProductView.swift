@@ -20,7 +20,7 @@ struct ProductView: View {
             else if let d = detail {
                 ScrollView {
                     TabView {
-                        ForEach(d.photos ?? [], id: \.self) { ph in RemoteImage(path: ph).frame(maxWidth: .infinity) }
+                        ForEach(d.photos ?? [], id: \.self) { ph in RemoteImage(path: ph.pathWebp).frame(maxWidth: .infinity) }
                     }.tabViewStyle(.page).frame(height: 280).background(Color(.tertiarySystemFill))
 
                     VStack(alignment: .leading, spacing: 12) {
