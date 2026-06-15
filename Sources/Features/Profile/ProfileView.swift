@@ -47,7 +47,7 @@ struct ProfileView: View {
                             NavigationLink { SettingsView() } label: { Label("Настройки", systemImage: "gearshape") }
                         }
                         Section {
-                            Button(role: .destructive) { session.signOut(); profile = nil } label: { Label("Выйти", systemImage: "arrow.right.square") }
+                            Button(role: .destructive) { Task { try? await API.shared.postVoid("api/v1/auth/logout") }; session.signOut(); profile = nil } label: { Label("Выйти", systemImage: "arrow.right.square") }
                         }
                     }
                 }
@@ -63,18 +63,63 @@ struct ProfileView: View {
 }
 
 struct FavoritesView: View {
+    @State private var tab = 0
+    @State private var products: [Product] = []
     @State private var shops: [Shop] = []
     @State private var loading = true
     var body: some View {
-        Group {
-            if loading { LoadingView() }
-            else if shops.isEmpty { EmptyBox(icon: "💔", title: "Нет избранного") }
-            else {
-                List(shops) { s in NavigationLink(value: s) { Label(s.name ?? "—", systemImage: "storefront") } }
+        VStack(spacing: 0) {
+            Picker("", selection: $tab) {
+                Text("Товары").tag(0)
+                Text("Заведения").tag(1)
+            }.pickerStyle(.segmented).padding()
+            Group {
+                if loading { LoadingView() }
+                else if tab == 0 {
+                    if products.isEmpty { EmptyBox(icon: "💔", title: "Нет избранных товаров") }
+                    else {
+                        List {
+                            ForEach(products) { p in
+                                NavigationLink(value: ProductRoute(id: p.id, shopId: p.shopId, shopName: nil)) {
+                                    HStack(spacing: 12) {
+                                        RemoteImage(path: p.photo).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 8))
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(p.name ?? "—").foregroundColor(Brand.text)
+                                            Text(Money.rub(p.price)).font(.caption).foregroundColor(.secondary)
+                                        }
+                                    }
+                                }
+                            }.onDelete { idx in Task { await removeProducts(idx) } }
+                        }
+                    }
+                } else {
+                    if shops.isEmpty { EmptyBox(icon: "💔", title: "Нет избранных заведений") }
+                    else {
+                        List {
+                            ForEach(shops) { s in NavigationLink(value: s) { Label(s.name ?? "—", systemImage: "storefront") } }
+                                .onDelete { idx in Task { await removeShops(idx) } }
+                        }
+                    }
+                }
             }
         }
         .navigationTitle("Избранное").navigationBarTitleDisplayMode(.inline)
-        .task { do { shops = try await API.shared.list("api/v1/favorites") } catch {}; loading = false }
+        .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
+        .task { await load() }
+    }
+
+    private func load() async {
+        products = (try? await API.shared.list("api/v1/product-favorites")) ?? []
+        shops = (try? await API.shared.list("api/v1/favorites")) ?? []
+        loading = false
+    }
+    private func removeProducts(_ idx: IndexSet) async {
+        for i in idx { try? await API.shared.deleteVoid("api/v1/product-favorites/\(products[i].id)") }
+        products.remove(atOffsets: idx)
+    }
+    private func removeShops(_ idx: IndexSet) async {
+        for i in idx { try? await API.shared.deleteVoid("api/v1/favorites/\(shops[i].id)") }
+        shops.remove(atOffsets: idx)
     }
 }
 

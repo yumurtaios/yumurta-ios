@@ -7,6 +7,10 @@ struct ShopView: View {
     @State private var selectedCat: Int = 0
     @State private var loading = true
     @State private var error: String?
+    @State private var complaintOpen = false
+    @State private var complaintText = ""
+    @State private var complaintDone = false
+    @State private var isFavorite = false
 
     var body: some View {
         Group {
@@ -45,9 +49,30 @@ struct ShopView: View {
         }
         .navigationTitle(shop.name ?? "Заведение").navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
-        .toolbar { ToolbarItem(placement: .topBarTrailing) {
-            if let slug = shop.slug { NavigationLink { BookingView(shopSlug: slug, shopName: detail?.name ?? shop.name) } label: { Image(systemName: "calendar.badge.plus") } }
-        } }
+        .toolbar {
+            if let slug = shop.slug {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { BookingView(shopSlug: slug, shopName: detail?.name ?? shop.name) } label: { Image(systemName: "calendar.badge.plus") }
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { toggleFavorite() } label: { Image(systemName: isFavorite ? "heart.fill" : "heart").foregroundColor(Brand.accent) }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if let slug = shop.slug {
+                        NavigationLink { ReviewsView(slug: slug, shopName: detail?.name ?? shop.name) } label: { Label("Отзывы", systemImage: "star.bubble") }
+                    }
+                    Button(role: .destructive) { complaintOpen = true } label: { Label("Пожаловаться", systemImage: "flag") }
+                } label: { Image(systemName: "ellipsis.circle") }
+            }
+        }
+        .alert("Пожаловаться на заведение", isPresented: $complaintOpen) {
+            TextField("Опишите проблему", text: $complaintText)
+            Button("Отправить") { Task { await sendComplaint() } }
+            Button("Отмена", role: .cancel) { complaintText = "" }
+        } message: { Text("Опишите проблему — модерация рассмотрит обращение.") }
+        .alert("Жалоба отправлена", isPresented: $complaintDone) { Button("OK", role: .cancel) {} }
         .task { if loading { await load() } }
     }
 
@@ -63,6 +88,13 @@ struct ShopView: View {
         }
     }
 
+    private func sendComplaint() async {
+        let t = complaintText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        try? await API.shared.postVoid("api/v1/complaints", body: ComplaintBody(targetType: "shop", targetId: shop.id, reason: t))
+        complaintText = ""; complaintDone = true
+    }
+
     private func load() async {
         guard let slug = shop.slug else { error = "Нет данных заведения"; loading = false; return }
         loading = true; error = nil
@@ -71,7 +103,21 @@ struct ShopView: View {
             async let p: [Product] = API.shared.list("api/v1/shops/\(slug)/products")
             detail = try await d; products = try await p
         } catch { self.error = error.localizedDescription }
+        if let favs: [Shop] = try? await API.shared.list("api/v1/favorites") {
+            isFavorite = favs.contains { $0.id == shop.id }
+        }
         loading = false
+    }
+
+    private func toggleFavorite() {
+        let now = !isFavorite
+        isFavorite = now   // оптимистично
+        Task {
+            do {
+                if now { try await API.shared.postVoid("api/v1/favorites/\(shop.id)") }
+                else { try await API.shared.deleteVoid("api/v1/favorites/\(shop.id)") }
+            } catch { isFavorite = !now }   // откат
+        }
     }
 }
 

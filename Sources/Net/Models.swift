@@ -131,6 +131,8 @@ struct AppointmentBody: Encodable { let slotId: Int }
 struct SocialBody: Encodable { let provider: String; let code: String }
 struct NpsBody: Encodable { let score: Int; let comment: String? }
 struct ReviewBody: Encodable { let shopId: Int?; let orderId: Int?; let ratingOverall: Int; let text: String? }
+struct ComplaintBody: Encodable { let targetType: String; let targetId: Int; let reason: String }
+struct ReturnEligibility: Decodable { let eligible: Bool?; let reason: String? }
 struct PushBody: Encodable { let token: String; let platform: String }
 struct AddressBody: Encodable {
     let label: String?; let city: String?; let street: String?; let house: String?
