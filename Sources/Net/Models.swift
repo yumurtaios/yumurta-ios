@@ -46,7 +46,7 @@ struct ModifierGroup: Codable, Identifiable {
     let id: Int; let name: String?; let type: String?; @LenientBool var isRequired: Bool?
     @LenientInt var minQty: Int?; @LenientInt var maxQty: Int?; let options: [ModifierOption]?
 }
-struct ModifierOption: Codable, Identifiable, Hashable { let id: Int; let name: String?; @LenientDouble var price: Double? }
+struct ModifierOption: Codable, Identifiable, Hashable { let id: Int; let name: String?; @LenientDouble var price: Double?; let photoWebp: String? }
 struct MediaPhoto: Codable, Hashable { let pathWebp: String? }
 
 struct Profile: Codable { @LenientInt var id: Int?; let name: String?; let phone: String?; let email: String?; @LenientDouble var bonusBalance: Double? }

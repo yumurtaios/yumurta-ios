@@ -1,18 +1,40 @@
 import SwiftUI
+import UIKit
 
-/// Картинка из API с плейсхолдером.
+/// Простой кэш картинок в памяти: грузим один раз за сессию, дальше — мгновенно.
+final class ImageMemoryCache {
+    static let shared = NSCache<NSURL, UIImage>()
+}
+
+/// Картинка из API с плейсхолдером и кэшированием.
 struct RemoteImage: View {
     let path: String?
     var contentMode: ContentMode = .fill
+    @State private var image: UIImage?
+    @State private var failed = false
     var body: some View {
-        AsyncImage(url: API.imageURL(path)) { phase in
-            switch phase {
-            case .success(let img): img.resizable().aspectRatio(contentMode: contentMode)
-            case .failure: placeholder
-            case .empty: ZStack { placeholder; ProgressView() }
-            @unknown default: placeholder
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
+            } else if failed {
+                placeholder
+            } else {
+                ZStack { placeholder; ProgressView() }
             }
         }
+        .task(id: path) { await load() }
+    }
+    private func load() async {
+        image = nil; failed = false
+        guard let url = API.imageURL(path) else { failed = true; return }
+        if let cached = ImageMemoryCache.shared.object(forKey: url as NSURL) { image = cached; return }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            if let ui = UIImage(data: data) {
+                ImageMemoryCache.shared.setObject(ui, forKey: url as NSURL)
+                image = ui
+            } else { failed = true }
+        } catch { failed = true }
     }
     private var placeholder: some View {
         Rectangle().fill(Color(.tertiarySystemFill))

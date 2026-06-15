@@ -35,6 +35,9 @@ struct ProductView: View {
                                     HStack {
                                         Image(systemName: selected.contains(opt.id) ? "checkmark.circle.fill" : "circle")
                                             .foregroundColor(selected.contains(opt.id) ? Brand.accent : .secondary)
+                                        if let ph = opt.photoWebp, !ph.isEmpty {
+                                            RemoteImage(path: ph).frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 8))
+                                        }
                                         Text(opt.name ?? "").foregroundColor(Brand.text)
                                         Spacer()
                                         if let pr = opt.price, pr > 0 { Text("+\(Money.rub(pr))").foregroundColor(.secondary) }

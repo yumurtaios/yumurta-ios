@@ -167,13 +167,18 @@ struct ShopView: View {
             async let p: [Product] = API.shared.list("api/v1/shops/\(slug)/products")
             detail = try await d; products = try await p
         } catch { self.error = error.localizedDescription }
-        if let favs: [Shop] = try? await API.shared.list("api/v1/favorites") {
-            isFavorite = favs.contains { $0.id == shop.id }
-        }
-        if let r: ServicesResponse = try? await API.shared.get("api/v1/shops/\(slug)/services") {
-            services = r.services ?? []
-        }
         loading = false
+        // Избранное и услуги догружаем в фоне, не задерживая показ экрана
+        Task { @MainActor in
+            if let favs: [Shop] = try? await API.shared.list("api/v1/favorites") {
+                isFavorite = favs.contains { $0.id == shop.id }
+            }
+        }
+        Task { @MainActor in
+            if let r: ServicesResponse = try? await API.shared.get("api/v1/shops/\(slug)/services") {
+                services = r.services ?? []
+            }
+        }
     }
 
     private func openRoute() {

@@ -19,6 +19,7 @@ struct RootView: View {
     @EnvironmentObject var cart: Cart
     @State private var tab = 0
     @State private var locked = UserDefaults.standard.bool(forKey: "biometricLock")
+    @AppStorage("appearance") private var appearance = "system"
 
     var body: some View {
         ZStack {
@@ -32,6 +33,7 @@ struct RootView: View {
             }
             if locked { LockView(locked: $locked) }
         }
+        .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
         .task { Task { await Push.shared.registerIfPossible() } }
     }
 }

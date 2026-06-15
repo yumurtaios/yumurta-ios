@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Brand {
-    static let accent = Color(red: 0.96, green: 0.42, blue: 0.13)   // оранжевый
+    static let accent = Color(red: 1.0, green: 0.231, blue: 0.0)    // оранжево-красный #FF3B00 (как в Android)
     static let bg = Color(.systemGroupedBackground)
     static let card = Color(.secondarySystemGroupedBackground)
     static let text = Color(.label)
