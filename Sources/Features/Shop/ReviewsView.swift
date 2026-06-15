@@ -22,6 +22,7 @@ struct ReviewsView: View {
                 }
             }
         }
+        .background(Brand.bg.ignoresSafeArea())
         .navigationTitle("Отзывы").navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }

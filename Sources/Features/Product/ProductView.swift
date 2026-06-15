@@ -50,6 +50,7 @@ struct ProductView: View {
                 .safeAreaInset(edge: .bottom) { addBar(d) }
             }
         }
+        .background(Brand.bg.ignoresSafeArea())
         .navigationTitle(route.shopName ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) {
             Button { toggleFav() } label: { Image(systemName: isFav ? "heart.fill" : "heart").foregroundColor(Brand.accent) }

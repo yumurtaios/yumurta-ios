@@ -111,6 +111,7 @@ struct ShopView: View {
                 }
             }
         }
+        .background(Brand.bg.ignoresSafeArea())
         .navigationTitle(shop.name ?? "Заведение").navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
         .toolbar {

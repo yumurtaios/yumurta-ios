@@ -35,6 +35,7 @@ struct HomeView: View {
                     .refreshable { await load() }
                 }
             }
+            .background(Brand.bg.ignoresSafeArea())
             .navigationTitle("Yumurta")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
