@@ -37,7 +37,7 @@ final class Cart: ObservableObject {
             lines.append(CartLine(key: key, productId: product.id, name: product.name ?? "",
                 unitPrice: (product.price ?? 0) + modPrice, qty: 1, modifierIds: modifierIds,
                 modsLabel: chosen.compactMap { $0.name }.joined(separator: ", "),
-                photo: product.photos?.first))
+                photo: product.photos?.first?.pathWebp))
         }
         save()
     }

@@ -40,6 +40,25 @@ struct LenientBool: Codable, Hashable {
     }
 }
 
+/// Сервер отдаёт целые иногда строкой или DECIMAL ("1.000"). Принимаем всё.
+@propertyWrapper
+struct LenientInt: Codable, Hashable {
+    var wrappedValue: Int?
+    init(wrappedValue: Int?) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { wrappedValue = nil }
+        else if let i = try? c.decode(Int.self) { wrappedValue = i }
+        else if let d = try? c.decode(Double.self) { wrappedValue = Int(d) }
+        else if let s = try? c.decode(String.self) { wrappedValue = Int(s) ?? Double(s).map { Int($0) } }
+        else { wrappedValue = nil }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(wrappedValue)
+    }
+}
+
 extension KeyedDecodingContainer {
     /// Чтобы отсутствующий ключ давал nil, а не ошибку «keyNotFound».
     func decode(_ type: LenientDouble.Type, forKey key: Key) throws -> LenientDouble {
@@ -47,5 +66,8 @@ extension KeyedDecodingContainer {
     }
     func decode(_ type: LenientBool.Type, forKey key: Key) throws -> LenientBool {
         (try? decodeIfPresent(type, forKey: key)) ?? LenientBool(wrappedValue: nil)
+    }
+    func decode(_ type: LenientInt.Type, forKey key: Key) throws -> LenientInt {
+        (try? decodeIfPresent(type, forKey: key)) ?? LenientInt(wrappedValue: nil)
     }
 }
