@@ -17,19 +17,6 @@ struct HomeView: View {
                 else if let e = error { ErrorBox(message: e) { Task { await load() } } }
                 else {
                     ScrollView {
-                        NavigationLink(value: CatalogRoute()) {
-                            HStack(spacing: 12) {
-                                Image(systemName: "square.grid.2x2.fill").foregroundColor(.white)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Каталог").font(.headline).foregroundColor(.white)
-                                    Text("Все товары и услуги города").font(.caption).foregroundColor(.white.opacity(0.9))
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").foregroundColor(.white)
-                            }
-                            .padding(14).background(Brand.accent).clipShape(RoundedRectangle(cornerRadius: 16))
-                            .padding(.horizontal).padding(.top, 8)
-                        }.buttonStyle(.plain)
                         Picker("", selection: $typeFilter) {
                             Text("Все").tag(String?.none)
                             Text("Рестораны").tag(String?("restaurant"))
@@ -51,7 +38,7 @@ struct HomeView: View {
                         }
                         LazyVStack(spacing: 14) {
                             ForEach(shops) { shop in
-                                NavigationLink(value: shop) { ShopCard(shop: shop) }.buttonStyle(.plain)
+                                NavigationLink { ShopView(shop: shop) } label: { ShopCard(shop: shop) }.buttonStyle(.plain)
                             }
                         }.padding()
                     }
@@ -71,9 +58,6 @@ struct HomeView: View {
                     }
                 }
             }
-            .navigationDestination(for: Shop.self) { ShopView(shop: $0) }
-            .navigationDestination(for: CatalogRoute.self) { _ in CatalogView() }
-            .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
             .sheet(isPresented: $showCityPicker) { cityPicker }
             .task { if loading { await load() } }
         }

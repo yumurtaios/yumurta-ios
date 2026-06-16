@@ -34,7 +34,10 @@ struct RootView: View {
             if locked { LockView(locked: $locked) }
         }
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
-        .task { Task { await Push.shared.registerIfPossible() } }
+        .task {
+            Push.shared.requestAuthorization()      // запросить разрешение + зарегистрироваться в APNs
+            await Push.shared.registerIfPossible()
+        }
     }
 }
 

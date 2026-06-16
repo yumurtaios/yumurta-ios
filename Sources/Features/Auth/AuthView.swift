@@ -3,6 +3,7 @@ import AuthenticationServices
 
 struct AuthResult: Decodable { let token: String?; let accessToken: String?
     var value: String? { token ?? accessToken } }
+struct OtpRequestResult: Decodable { let method: String?; let ttl: Int?; let debugCode: String? }
 
 struct AuthView: View {
     @EnvironmentObject var session: Session
@@ -13,6 +14,7 @@ struct AuthView: View {
     @State private var password = ""
     @State private var code = ""
     @State private var codeSent = false
+    @State private var otpMethod = "call"
     @State private var loading = false
     @State private var error: String?
 
@@ -21,7 +23,7 @@ struct AuthView: View {
             Form {
                 Section {
                     Picker("Способ входа", selection: $mode) {
-                        Text("По коду из SMS").tag(Mode.code)
+                        Text("По звонку").tag(Mode.code)
                         Text("По паролю").tag(Mode.password)
                     }.pickerStyle(.segmented)
                 }
@@ -31,7 +33,14 @@ struct AuthView: View {
                 if mode == .password {
                     Section("Пароль") { SecureField("Пароль", text: $password) }
                 } else if codeSent {
-                    Section("Код из SMS") { TextField("0000", text: $code).keyboardType(.numberPad) }
+                    Section("Код подтверждения") {
+                        Text(otpMethod == "flashcall"
+                             ? "Вам поступит звонок. Введите последние 4 цифры номера, с которого позвонили."
+                             : "Код отправлен в SMS.")
+                            .font(.footnote).foregroundColor(.secondary)
+                        TextField("0000", text: $code).keyboardType(.numberPad)
+                            .font(.title2).multilineTextAlignment(.center)
+                    }
                 }
                 if let error = error { Text(error).foregroundColor(Brand.red).font(.footnote) }
                 Section {
@@ -62,7 +71,7 @@ struct AuthView: View {
 
     private var actionTitle: String {
         if mode == .password { return "Войти" }
-        return codeSent ? "Подтвердить код" : "Получить код"
+        return codeSent ? "Подтвердить код" : "Получить звонок"
     }
 
     private func act() {
@@ -73,8 +82,12 @@ struct AuthView: View {
                     let r: AuthResult = try await API.shared.post("api/v1/auth/login", body: ["login": phone, "password": password])
                     finish(r.value)
                 } else if !codeSent {
-                    try await API.shared.postVoid("api/v1/auth/otp-request", body: ["phone": phone])
-                    await MainActor.run { codeSent = true; loading = false }
+                    let r: OtpRequestResult = try await API.shared.post("api/v1/auth/otp-request", body: ["phone": phone, "channel": "call"])
+                    await MainActor.run {
+                        otpMethod = r.method ?? "call"
+                        if let dc = r.debugCode { code = dc }   // dev-режим: автоподстановка
+                        codeSent = true; loading = false
+                    }
                 } else {
                     let r: AuthResult = try await API.shared.post("api/v1/auth/otp-verify", body: ["phone": phone, "code": code])
                     finish(r.value)
