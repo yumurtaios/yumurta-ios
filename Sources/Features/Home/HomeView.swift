@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var showCityPicker = false
+    @State private var typeFilter: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -16,7 +17,7 @@ struct HomeView: View {
                 else if let e = error { ErrorBox(message: e) { Task { await load() } } }
                 else {
                     ScrollView {
-                        NavigationLink { CatalogView() } label: {
+                        NavigationLink(value: CatalogRoute()) {
                             HStack(spacing: 12) {
                                 Image(systemName: "square.grid.2x2.fill").foregroundColor(.white)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -29,6 +30,14 @@ struct HomeView: View {
                             .padding(14).background(Brand.accent).clipShape(RoundedRectangle(cornerRadius: 16))
                             .padding(.horizontal).padding(.top, 8)
                         }.buttonStyle(.plain)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                homeChip("Все", "square.grid.2x2", nil)
+                                homeChip("Рестораны", "fork.knife", "restaurant")
+                                homeChip("Магазины", "bag", "shop")
+                                homeChip("Услуги", "scissors", "storefront")
+                            }.padding(.horizontal)
+                        }.padding(.top, 10)
                         if !banners.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
@@ -62,9 +71,23 @@ struct HomeView: View {
                 }
             }
             .navigationDestination(for: Shop.self) { ShopView(shop: $0) }
+            .navigationDestination(for: CatalogRoute.self) { _ in CatalogView() }
             .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
             .sheet(isPresented: $showCityPicker) { cityPicker }
             .task { if loading { await load() } }
+        }
+    }
+
+    private func homeChip(_ title: String, _ icon: String, _ type: String?) -> some View {
+        Button {
+            typeFilter = type
+            Task { await loadShops() }
+        } label: {
+            Label(title, systemImage: icon).font(.subheadline).bold()
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(typeFilter == type ? Brand.accent : Brand.card)
+                .foregroundColor(typeFilter == type ? .white : Brand.text)
+                .clipShape(Capsule())
         }
     }
 
@@ -96,6 +119,7 @@ struct HomeView: View {
     private func loadShops() async {
         do {
             var q: [String: String] = [:]; if let cid = session.cityId { q["city_id"] = String(cid) }
+            if let t = typeFilter { q["type"] = t }
             shops = try await API.shared.list("api/v1/shops", query: q)
         } catch { self.error = error.localizedDescription }
     }
@@ -126,3 +150,5 @@ struct ShopCard: View {
         .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
     }
 }
+
+struct CatalogRoute: Hashable {}

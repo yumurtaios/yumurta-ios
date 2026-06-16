@@ -21,13 +21,19 @@ struct CartView: View {
                         Section {
                             ForEach(cart.lines) { line in
                                 HStack(spacing: 12) {
-                                    RemoteImage(path: line.photo).frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(line.name).font(.subheadline).bold()
-                                        if !line.modsLabel.isEmpty { Text(line.modsLabel).font(.caption).foregroundColor(.secondary) }
-                                        Text(Money.rub(line.unitPrice)).font(.caption).foregroundColor(.secondary)
-                                    }
-                                    Spacer()
+                                    NavigationLink {
+                                        ProductView(route: ProductRoute(id: line.productId, shopId: cart.shopId, shopName: cart.shopName))
+                                    } label: {
+                                        HStack(spacing: 12) {
+                                            RemoteImage(path: line.photo).frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(line.name).font(.subheadline).bold().foregroundColor(Brand.text)
+                                                if !line.modsLabel.isEmpty { Text(line.modsLabel).font(.caption).foregroundColor(.secondary) }
+                                                Text(Money.rub(line.unitPrice)).font(.caption).foregroundColor(.secondary)
+                                            }
+                                            Spacer()
+                                        }
+                                    }.buttonStyle(.plain)
                                     HStack(spacing: 14) {
                                         Button { cart.dec(line.key) } label: { Image(systemName: "minus.circle.fill").font(.title3) }
                                         Text("\(line.qty)").bold().frame(minWidth: 22)
