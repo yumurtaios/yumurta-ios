@@ -15,6 +15,7 @@ struct AuthView: View {
     @State private var code = ""
     @State private var codeSent = false
     @State private var otpMethod = "call"
+    @State private var name = ""
     @State private var loading = false
     @State private var error: String?
 
@@ -40,6 +41,10 @@ struct AuthView: View {
                             .font(.footnote).foregroundColor(.secondary)
                         TextField("0000", text: $code).keyboardType(.numberPad)
                             .font(.title2).multilineTextAlignment(.center)
+                    }
+                    Section("Имя") {
+                        TextField("Ваше имя (если впервые)", text: $name)
+                            .textContentType(.name)
                     }
                 }
                 if let error = error { Text(error).foregroundColor(Brand.red).font(.footnote) }
@@ -89,7 +94,7 @@ struct AuthView: View {
                         codeSent = true; loading = false
                     }
                 } else {
-                    let r: AuthResult = try await API.shared.post("api/v1/auth/otp-verify", body: ["phone": phone, "code": code])
+                    let r: AuthResult = try await API.shared.post("api/v1/auth/otp-verify", body: ["phone": phone, "code": code, "name": name])
                     finish(r.value)
                 }
             } catch { await MainActor.run { self.error = error.localizedDescription; loading = false } }
