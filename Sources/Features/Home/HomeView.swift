@@ -30,14 +30,15 @@ struct HomeView: View {
                             .padding(14).background(Brand.accent).clipShape(RoundedRectangle(cornerRadius: 16))
                             .padding(.horizontal).padding(.top, 8)
                         }.buttonStyle(.plain)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                homeChip("Все", "square.grid.2x2", nil)
-                                homeChip("Рестораны", "fork.knife", "restaurant")
-                                homeChip("Магазины", "bag", "shop")
-                                homeChip("Услуги", "scissors", "storefront")
-                            }.padding(.horizontal)
-                        }.padding(.top, 10)
+                        Picker("", selection: $typeFilter) {
+                            Text("Все").tag(String?.none)
+                            Text("Рестораны").tag(String?("restaurant"))
+                            Text("Магазины").tag(String?("shop"))
+                            Text("Услуги").tag(String?("storefront"))
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal).padding(.top, 10)
+                        .onChange(of: typeFilter) { _ in Task { await loadShops() } }
                         if !banners.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
@@ -75,19 +76,6 @@ struct HomeView: View {
             .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
             .sheet(isPresented: $showCityPicker) { cityPicker }
             .task { if loading { await load() } }
-        }
-    }
-
-    private func homeChip(_ title: String, _ icon: String, _ type: String?) -> some View {
-        Button {
-            typeFilter = type
-            Task { await loadShops() }
-        } label: {
-            Label(title, systemImage: icon).font(.subheadline).bold()
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(typeFilter == type ? Brand.accent : Brand.card)
-                .foregroundColor(typeFilter == type ? .white : Brand.text)
-                .clipShape(Capsule())
         }
     }
 
