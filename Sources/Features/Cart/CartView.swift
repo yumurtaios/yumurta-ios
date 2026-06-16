@@ -5,6 +5,8 @@ struct CartView: View {
     @EnvironmentObject var session: Session
     @State private var showCheckout = false
     @State private var showAuth = false
+    @State private var shop: ShopDetail?
+    private var fee: Double { Fees.service(subtotal: cart.total, shop: shop) }
 
     var body: some View {
         NavigationStack {
@@ -40,17 +42,25 @@ struct CartView: View {
             .navigationTitle("Корзина")
             .safeAreaInset(edge: .bottom) {
                 if !cart.isEmpty {
-                    Button {
-                        if session.isLoggedIn { showCheckout = true } else { showAuth = true }
-                    } label: {
-                        HStack { Text("Оформить"); Spacer(); Text(Money.rub(cart.total)) }
-                            .bold().frame(maxWidth: .infinity).padding()
-                            .background(Brand.accent).foregroundColor(.white).clipShape(RoundedRectangle(cornerRadius: 14))
+                    VStack(spacing: 8) {
+                        if fee > 0 {
+                            HStack { Text("Сервисный сбор").foregroundColor(.secondary); Spacer(); Text(Money.rub(fee)).foregroundColor(.secondary) }.font(.subheadline)
+                        }
+                        Button {
+                            if session.isLoggedIn { showCheckout = true } else { showAuth = true }
+                        } label: {
+                            HStack { Text("Оформить"); Spacer(); Text(Money.rub(cart.total + fee)) }
+                                .bold().frame(maxWidth: .infinity).padding()
+                                .background(Brand.accent).foregroundColor(.white).clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
                     }.padding().background(.bar)
                 }
             }
             .sheet(isPresented: $showCheckout) { CheckoutView() }
             .sheet(isPresented: $showAuth) { AuthView() }
+            .task(id: cart.shopSlug) {
+                if let slug = cart.shopSlug { shop = try? await API.shared.get("api/v1/shops/\(slug)") }
+            }
         }
     }
 }

@@ -29,6 +29,7 @@ struct ShopDetail: Codable, Identifiable {
     let description: String?; let address: String?; let phone: String?; @LenientDouble var rating: Double?
     @LenientDouble var lat: Double?; @LenientDouble var lng: Double?; let hours: [ShopHour]?
     @LenientDouble var deliveryFee: Double?; @LenientDouble var minOrder: Double?; let deliveryTime: String?; let categories: [Category]?
+    @LenientDouble var serviceFeePercent: Double?; let serviceFeePayer: String?; let serviceFeeType: String?; @LenientDouble var serviceFeeFixed: Double?
 }
 struct ShopHour: Codable, Hashable, Identifiable {
     var id: Int { dayOfWeek ?? 0 }
@@ -73,6 +74,7 @@ struct OrderDetail: Codable, Identifiable {
     let id: Int; @LenientInt var dailyNumber: Int?; let status: String?; @LenientDouble var total: Double?
     let deliveryType: String?; let paymentType: String?; let address: String?
     let createdAt: String?; let shopName: String?; let items: [OrderItem]?
+    @LenientDouble var subtotal: Double?; @LenientDouble var deliveryPrice: Double?; @LenientDouble var serviceFee: Double?
 }
 struct TrackData: Codable {
     let status: String?; @LenientDouble var courierLat: Double?; @LenientDouble var courierLng: Double?

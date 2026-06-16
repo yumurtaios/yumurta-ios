@@ -18,6 +18,8 @@ struct CheckoutView: View {
     @State private var manualAddress = ""
     @State private var delivery = "delivery"
     @State private var payment = "cash"
+    @State private var shop: ShopDetail?
+    private var fee: Double { Fees.service(subtotal: cart.total, shop: shop) }
     @State private var comment = ""
     @State private var placing = false
     @State private var error: String?
@@ -58,18 +60,26 @@ struct CheckoutView: View {
                         }.pickerStyle(.segmented)
                     }
                     Section("Комментарий") { TextField("Пожелания к заказу", text: $comment, axis: .vertical) }
+                    Section("Итого") {
+                        HStack { Text("Товары"); Spacer(); Text(Money.rub(cart.total)).foregroundColor(.secondary) }
+                        if fee > 0 { HStack { Text("Сервисный сбор"); Spacer(); Text(Money.rub(fee)).foregroundColor(.secondary) } }
+                        HStack { Text("К оплате").bold(); Spacer(); Text(Money.rub(cart.total + fee)).bold() }
+                    }
                     if let e = error { Text(e).foregroundColor(Brand.red).font(.footnote) }
                     Section {
                         Button(action: place) {
                             HStack { Spacer()
-                                if placing { ProgressView() } else { Text("Заказать — \(Money.rub(cart.total))").bold() }
+                                if placing { ProgressView() } else { Text("Заказать — \(Money.rub(cart.total + fee))").bold() }
                                 Spacer() }
                         }.disabled(placing)
                     }
                 }
                 .navigationTitle("Оформление")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
-                .task { await loadAddresses() }
+                .task {
+                    await loadAddresses()
+                    if let slug = cart.shopSlug { shop = try? await API.shared.get("api/v1/shops/\(slug)") }
+                }
             }
         }
     }

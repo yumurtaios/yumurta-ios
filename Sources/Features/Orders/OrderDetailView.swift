@@ -25,6 +25,9 @@ struct OrderDetailView: View {
                             HStack { Text("\(it.qty ?? 1)×").foregroundColor(Brand.accent).bold()
                                 Text(it.name ?? "—"); Spacer(); Text(Money.rub(it.price)).foregroundColor(.secondary) }
                         }
+                        if let s = o.subtotal { HStack { Text("Товары"); Spacer(); Text(Money.rub(s)).foregroundColor(.secondary) } }
+                        if let d = o.deliveryPrice, d > 0 { HStack { Text("Доставка"); Spacer(); Text(Money.rub(d)).foregroundColor(.secondary) } }
+                        if let f = o.serviceFee, f > 0 { HStack { Text("Сервисный сбор"); Spacer(); Text(Money.rub(f)).foregroundColor(.secondary) } }
                         HStack { Text("Итого").bold(); Spacer(); Text(Money.rub(o.total)).bold() }
                     }
                     Section {
