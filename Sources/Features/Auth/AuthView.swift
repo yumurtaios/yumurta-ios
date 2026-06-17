@@ -1,5 +1,4 @@
 import SwiftUI
-import AuthenticationServices
 
 struct AuthResult: Decodable { let token: String?; let accessToken: String?
     var value: String? { token ?? accessToken } }
@@ -85,13 +84,6 @@ struct AuthView: View {
                     finish(r.value)
                 }
             } catch { await MainActor.run { self.error = error.localizedDescription; loading = false } }
-        }
-    }
-    private func socialLogin(provider: String, code: String) {
-        loading = true; error = nil
-        Task {
-            do { let r: AuthResult = try await API.shared.post("api/v1/auth/social", body: SocialBody(provider: provider, code: code)); finish(r.value) }
-            catch { await MainActor.run { self.error = error.localizedDescription; loading = false } }
         }
     }
     private func finish(_ token: String?) {

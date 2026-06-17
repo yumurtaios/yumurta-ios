@@ -9,7 +9,7 @@ struct HomeView: View {
     @State private var error: String?
     @State private var showCityPicker = false
     @State private var pushedShop: Shop?
-    @State private var typeFilter: String? = nil
+    @State private var typeFilter = "all"
 
     var body: some View {
         NavigationStack {
@@ -19,10 +19,10 @@ struct HomeView: View {
                 else {
                     ScrollView {
                         Picker("", selection: $typeFilter) {
-                            Text("Все").tag(String?.none)
-                            Text("Рестораны").tag(String?("restaurant"))
-                            Text("Магазины").tag(String?("shop"))
-                            Text("Услуги").tag(String?("storefront"))
+                            Text("Все").tag("all")
+                            Text("Рестораны").tag("restaurant")
+                            Text("Магазины").tag("shop")
+                            Text("Услуги").tag("storefront")
                         }
                         .pickerStyle(.segmented)
                         .padding(.horizontal).padding(.top, 10)
@@ -96,7 +96,7 @@ struct HomeView: View {
     private func loadShops() async {
         do {
             var q: [String: String] = [:]; if let cid = session.cityId { q["city_id"] = String(cid) }
-            if let t = typeFilter { q["type"] = t }
+            if typeFilter != "all" { q["type"] = typeFilter }
             shops = try await API.shared.list("api/v1/shops", query: q)
         } catch { self.error = error.localizedDescription }
     }
