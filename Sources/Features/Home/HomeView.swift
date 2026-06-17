@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var showCityPicker = false
+    @State private var pushedShop: Shop?
     @State private var typeFilter: String? = nil
 
     var body: some View {
@@ -38,7 +39,7 @@ struct HomeView: View {
                         }
                         LazyVStack(spacing: 14) {
                             ForEach(shops) { shop in
-                                NavigationLink(value: shop) { ShopCard(shop: shop) }.buttonStyle(.plain)
+                                Button { pushedShop = shop } label: { ShopCard(shop: shop) }.buttonStyle(.plain)
                             }
                         }.padding()
                     }
@@ -46,7 +47,10 @@ struct HomeView: View {
                 }
             }
             .background(Brand.bg.ignoresSafeArea())
-            .navigationDestination(for: Shop.self) { ShopView(shop: $0) }
+            .navigationDestination(isPresented: Binding(
+                get: { pushedShop != nil },
+                set: { if !$0 { pushedShop = nil } }
+            )) { if let s = pushedShop { ShopView(shop: s) } }
             .navigationTitle("Yumurta")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
