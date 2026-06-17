@@ -49,19 +49,6 @@ struct AuthView: View {
                 }
                 if let error = error { Text(error).foregroundColor(Brand.red).font(.footnote) }
                 Section {
-                    SignInWithAppleButton(.signIn) { req in
-                        req.requestedScopes = [.fullName, .email]
-                    } onCompletion: { result in
-                        if case .success(let auth) = result,
-                           let cred = auth.credential as? ASAuthorizationAppleIDCredential,
-                           let data = cred.identityToken, let tok = String(data: data, encoding: .utf8) {
-                            socialLogin(provider: "apple", code: tok)
-                        }
-                    }
-                    .signInWithAppleButtonStyle(.black)
-                    .frame(height: 46)
-                }
-                Section {
                     Button(action: act) {
                         HStack { Spacer()
                             if loading { ProgressView() } else { Text(actionTitle).bold() }

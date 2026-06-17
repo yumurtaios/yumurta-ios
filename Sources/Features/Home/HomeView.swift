@@ -38,7 +38,7 @@ struct HomeView: View {
                         }
                         LazyVStack(spacing: 14) {
                             ForEach(shops) { shop in
-                                NavigationLink { ShopView(shop: shop) } label: { ShopCard(shop: shop) }.buttonStyle(.plain)
+                                NavigationLink(value: shop) { ShopCard(shop: shop) }.buttonStyle(.plain)
                             }
                         }.padding()
                     }
@@ -46,6 +46,7 @@ struct HomeView: View {
                 }
             }
             .background(Brand.bg.ignoresSafeArea())
+            .navigationDestination(for: Shop.self) { ShopView(shop: $0) }
             .navigationTitle("Yumurta")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

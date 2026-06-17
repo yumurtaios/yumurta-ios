@@ -22,8 +22,17 @@ struct OrderDetailView: View {
                     }
                     Section("Состав") {
                         ForEach(o.items ?? []) { it in
-                            HStack { Text("\(it.qty ?? 1)×").foregroundColor(Brand.accent).bold()
-                                Text(it.name ?? "—"); Spacer(); Text(Money.rub(it.price)).foregroundColor(.secondary) }
+                            if let pid = it.productId, pid > 0 {
+                                NavigationLink {
+                                    ProductView(route: ProductRoute(id: pid, shopId: nil, shopName: o.shopName))
+                                } label: {
+                                    HStack { Text("\(it.qty ?? 1)×").foregroundColor(Brand.accent).bold()
+                                        Text(it.name ?? "—").foregroundColor(Brand.text); Spacer(); Text(Money.rub(it.price)).foregroundColor(.secondary) }
+                                }
+                            } else {
+                                HStack { Text("\(it.qty ?? 1)×").foregroundColor(Brand.accent).bold()
+                                    Text(it.name ?? "—"); Spacer(); Text(Money.rub(it.price)).foregroundColor(.secondary) }
+                            }
                         }
                         if let s = o.subtotal { HStack { Text("Товары"); Spacer(); Text(Money.rub(s)).foregroundColor(.secondary) } }
                         if let d = o.deliveryPrice, d > 0 { HStack { Text("Доставка"); Spacer(); Text(Money.rub(d)).foregroundColor(.secondary) } }

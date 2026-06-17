@@ -10,10 +10,12 @@ struct OrdersView: View {
         NavigationStack {
             Group {
                 if !session.isLoggedIn {
-                    VStack(spacing: 14) {
-                        EmptyBox(icon: "🔐", title: "Войдите в аккаунт", subtitle: "Чтобы видеть свои заказы")
+                    VStack(spacing: 16) {
+                        Text("🔐").font(.system(size: 48))
+                        Text("Войдите в аккаунт").font(.headline)
+                        Text("Чтобы видеть свои заказы").font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center)
                         Button("Войти") { showAuth = true }.buttonStyle(.borderedProminent).tint(Brand.accent)
-                    }
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity).padding()
                 } else if loading && orders.isEmpty { LoadingView() }
                 else if orders.isEmpty { EmptyBox(icon: "🧾", title: "Заказов пока нет") }
                 else {

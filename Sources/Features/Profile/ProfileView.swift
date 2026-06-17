@@ -9,10 +9,12 @@ struct ProfileView: View {
         NavigationStack {
             Group {
                 if !session.isLoggedIn {
-                    VStack(spacing: 14) {
-                        EmptyBox(icon: "👤", title: "Вы не вошли", subtitle: "Войдите, чтобы видеть профиль, бонусы и избранное")
+                    VStack(spacing: 16) {
+                        Text("👤").font(.system(size: 48))
+                        Text("Вы не вошли").font(.headline)
+                        Text("Войдите, чтобы видеть профиль, бонусы и избранное").font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center)
                         Button("Войти") { showAuth = true }.buttonStyle(.borderedProminent).tint(Brand.accent)
-                    }
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity).padding()
                 } else {
                     List {
                         Section {
