@@ -13,37 +13,34 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if loading { LoadingView() }
-                else if let e = error { ErrorBox(message: e) { Task { await load() } } }
-                else {
-                    ScrollView {
-                        Picker("", selection: $typeFilter) {
-                            Text("Все").tag("all")
-                            Text("Рестораны").tag("restaurant")
-                            Text("Магазины").tag("shop")
-                            Text("Услуги").tag("storefront")
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(.horizontal).padding(.top, 10)
-                        .onChange(of: typeFilter) { _ in Task { await loadShops() } }
-                        if !banners.isEmpty {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(banners) { b in
-                                        RemoteImage(path: b.image).frame(width: 300, height: 140)
-                                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                                    }
-                                }.padding(.horizontal)
-                            }.padding(.top, 8)
-                        }
-                        LazyVStack(spacing: 14) {
-                            ForEach(shops) { shop in
-                                Button { pushedShop = shop } label: { ShopCard(shop: shop) }.buttonStyle(.plain)
+            VStack(spacing: 0) {
+                // Фиксированная полоса фильтра НАД списком — отдельная зона нажатия,
+                // не пересекается с карточками заведений.
+                filterBar
+                Group {
+                    if loading { LoadingView() }
+                    else if let e = error { ErrorBox(message: e) { Task { await load() } } }
+                    else {
+                        ScrollView {
+                            if !banners.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 12) {
+                                        ForEach(banners) { b in
+                                            RemoteImage(path: b.image).frame(width: 300, height: 140)
+                                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                        }
+                                    }.padding(.horizontal)
+                                }.padding(.top, 8)
                             }
-                        }.padding()
+                            LazyVStack(spacing: 14) {
+                                ForEach(shops) { shop in
+                                    Button { pushedShop = shop } label: { ShopCard(shop: shop) }
+                                        .buttonStyle(.plain)
+                                }
+                            }.padding()
+                        }
+                        .refreshable { await load() }
                     }
-                    .refreshable { await load() }
                 }
             }
             .background(Brand.bg.ignoresSafeArea())
@@ -66,6 +63,37 @@ struct HomeView: View {
             .sheet(isPresented: $showCityPicker) { cityPicker }
             .task { if loading { await load() } }
         }
+    }
+
+    // Полоса фильтров (таблетки)
+    private var filterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterPill("Все", "all")
+                filterPill("Рестораны", "restaurant")
+                filterPill("Магазины", "shop")
+                filterPill("Услуги", "storefront")
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+        }
+        .background(Brand.bg)
+    }
+
+    private func filterPill(_ title: String, _ value: String) -> some View {
+        Button {
+            guard typeFilter != value else { return }
+            typeFilter = value
+            Task { await loadShops() }
+        } label: {
+            Text(title)
+                .font(.subheadline).fontWeight(.semibold)
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .background(typeFilter == value ? Brand.accent : Brand.card)
+                .foregroundColor(typeFilter == value ? .white : Brand.text)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var cityPicker: some View {
@@ -127,5 +155,3 @@ struct ShopCard: View {
         .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
     }
 }
-
-struct CatalogRoute: Hashable {}
