@@ -17,7 +17,7 @@ struct Shimmer: ViewModifier {
                 .mask(content)
             )
             .onAppear {
-                withAnimation(.linear(duration: 1.1).repeatForever(autoreversing: false)) { move = true }
+                withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { move = true }
             }
     }
 }
@@ -74,5 +74,39 @@ struct ProductGridSkeleton: View {
                 }
             }.padding()
         }.disabled(true)
+    }
+}
+
+
+/// Скелетон списка заказов.
+struct OrdersListSkeleton: View {
+    var body: some View {
+        List(0..<6, id: \.self) { _ in
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 10).fill(Brand.chip).frame(width: 44, height: 44).shimmering()
+                VStack(alignment: .leading, spacing: 6) {
+                    SkeletonBox(height: 13).frame(width: 160)
+                    SkeletonBox(height: 11).frame(width: 100)
+                }
+                Spacer()
+                SkeletonBox(height: 13).frame(width: 50)
+            }
+            .padding(.vertical, 4)
+        }
+        .listStyle(.plain).disabled(true)
+    }
+}
+
+/// Скелетон профиля.
+struct ProfileSkeleton: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            Circle().fill(Brand.chip).frame(width: 72, height: 72).shimmering()
+            SkeletonBox(height: 16).frame(width: 140)
+            SkeletonBox(height: 12).frame(width: 100)
+            VStack(spacing: 10) {
+                ForEach(0..<6, id: \.self) { _ in SkeletonBox(height: 44, corner: 12) }
+            }.padding(.top, 12)
+        }.padding()
     }
 }
