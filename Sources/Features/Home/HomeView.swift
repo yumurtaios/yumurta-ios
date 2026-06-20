@@ -67,16 +67,14 @@ struct HomeView: View {
 
     // Полоса фильтров (таблетки)
     private var filterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                filterPill("Все", "all")
-                filterPill("Рестораны", "restaurant")
-                filterPill("Магазины", "shop")
-                filterPill("Услуги", "storefront")
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
+        HStack(spacing: 8) {
+            filterPill("Все", "all")
+            filterPill("Рестораны", "restaurant")
+            filterPill("Магазины", "shop")
+            filterPill("Услуги", "storefront")
         }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
         .background(Brand.bg)
     }
 
@@ -88,7 +86,9 @@ struct HomeView: View {
         } label: {
             Text(title)
                 .font(.subheadline).fontWeight(.semibold)
-                .padding(.horizontal, 16).padding(.vertical, 9)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
                 .background(typeFilter == value ? Brand.accent : Brand.card)
                 .foregroundColor(typeFilter == value ? .white : Brand.text)
                 .clipShape(Capsule())
