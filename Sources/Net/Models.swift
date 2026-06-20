@@ -23,6 +23,7 @@ struct Category: Codable, Identifiable, Hashable { let id: Int; let name: String
 struct Shop: Codable, Identifiable, Hashable {
     let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?; let banner: String?
     @LenientDouble var rating: Double?; let category: String?; let deliveryTime: String?; let isOpen: Bool?; let shopMode: String?; let address: String?
+    @LenientInt var avgCookTime: Int?; @LenientInt var reviewsCount: Int?
 }
 struct ShopDetail: Codable, Identifiable {
     let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?; let banner: String?

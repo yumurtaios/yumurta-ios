@@ -24,6 +24,8 @@ struct CheckoutView: View {
     @State private var placing = false
     @State private var error: String?
     @State private var result: OrderCreateResult?
+    @State private var scheduledOn = false
+    @State private var scheduledTime = Date()
 
     var body: some View {
         NavigationStack {
@@ -58,6 +60,12 @@ struct CheckoutView: View {
                         Picker("", selection: $payment) {
                             Text("Наличные").tag("cash"); Text("Картой").tag("card_courier")
                         }.pickerStyle(.segmented)
+                    }
+                    Section("Время") {
+                        Toggle("Доставка ко времени", isOn: $scheduledOn)
+                        if scheduledOn {
+                            DatePicker("Время", selection: $scheduledTime, displayedComponents: .hourAndMinute)
+                        }
                     }
                     Section("Комментарий") { TextField("Пожелания к заказу", text: $comment, axis: .vertical) }
                     Section("Итого") {
@@ -96,13 +104,26 @@ struct CheckoutView: View {
         guard let shopId = cart.shopId else { error = "Корзина пуста"; return }
         placing = true; error = nil
         let items = cart.lines.map { OrderItemBody(productId: $0.productId, qty: $0.qty, modifiers: $0.modifierIds.isEmpty ? nil : $0.modifierIds) }
+        var fullComment = comment
+        if scheduledOn {
+            let f = DateFormatter(); f.dateFormat = "HH:mm"
+            let prefix = "Ко времени: \(f.string(from: scheduledTime))"
+            fullComment = comment.isEmpty ? prefix : (prefix + "\n" + comment)
+        }
         let body = OrderBody(shopId: shopId, items: items, deliveryType: delivery, paymentType: payment,
                              address: delivery == "delivery" ? manualAddress : nil,
-                             comment: comment.isEmpty ? nil : comment)
+                             comment: fullComment.isEmpty ? nil : fullComment)
         Task {
             do {
                 let r: OrderCreateResult = try await API.shared.post("api/v1/orders", body: body)
-                await MainActor.run { Haptics.success(); cart.clear(); result = r; placing = false; AppReview.recordOrderAndMaybeAsk() }
+                await MainActor.run {
+                    Haptics.success()
+                    let sName = cart.shopName ?? ""
+                    if #available(iOS 16.1, *) {
+                        LiveActivityManager.start(orderId: r.id ?? 0, orderNumber: r.dailyNumber ?? r.id ?? 0, shopName: sName, status: "accepted")
+                    }
+                    cart.clear(); result = r; placing = false; AppReview.recordOrderAndMaybeAsk()
+                }
             } catch { await MainActor.run { Haptics.error(); self.error = error.localizedDescription; placing = false } }
         }
     }

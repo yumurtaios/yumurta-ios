@@ -13,6 +13,7 @@ targets:
     deploymentTarget: "16.0"
     sources: [Sources]
     dependencies:
+      - target: YumurtaWidgets
       - package: Firebase
         product: FirebaseMessaging
       - package: Firebase
@@ -24,6 +25,7 @@ targets:
       properties:
         CFBundleDisplayName: Yumurta
         NSLocationWhenInUseUsageDescription: "Нужно для показа курьера на карте во время доставки"
+        NSSupportsLiveActivities: true
         UILaunchScreen:
           UIColorName: LaunchBG
           UIImageName: LaunchLogo
@@ -44,4 +46,24 @@ targets:
         TARGETED_DEVICE_FAMILY: 1
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_VERSION: "5.0"
+  YumurtaWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.1"
+    sources:
+      - Widgets
+      - Sources/Shared
+    info:
+      path: Generated/WidgetInfo.plist
+      properties:
+        CFBundleDisplayName: Yumurta
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.marketplace.client.widgets
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: 1
         SWIFT_VERSION: "5.0"

@@ -10,6 +10,10 @@ struct HomeView: View {
     @State private var showCityPicker = false
     @State private var pushedShop: Shop?
     @State private var typeFilter = "all"
+    @State private var popular: [CatalogItem] = []
+    @State private var pushedProduct: ProductRoute?
+    @State private var sortBy = "default"
+    @State private var openOnly = false
 
     var body: some View {
         NavigationStack {
@@ -17,11 +21,30 @@ struct HomeView: View {
                 // Фиксированная полоса фильтра НАД списком — отдельная зона нажатия,
                 // не пересекается с карточками заведений.
                 filterBar
+                if !loading && error == nil && !shops.isEmpty { sortFilterBar }
                 Group {
                     if loading { ShopListSkeleton() }
                     else if let e = error { ErrorBox(message: e) { Task { await load() } } }
                     else {
                         ScrollView {
+                            if !popular.isEmpty {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Популярное в городе").font(.headline).padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 12) {
+                                            ForEach(popular, id: \.uid) { it in
+                                                Button { pushedProduct = ProductRoute(id: it.id, shopId: nil, shopName: it.shopName) } label: {
+                                                    VStack(alignment: .leading, spacing: 4) {
+                                                        RemoteImage(path: it.photo).frame(width: 140, height: 110).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
+                                                        Text(it.name ?? "—").font(.caption).foregroundColor(Brand.text).lineLimit(2).frame(width: 140, alignment: .leading)
+                                                        Text(Money.rub(it.price)).font(.caption).bold().foregroundColor(Brand.accent)
+                                                    }.frame(width: 140)
+                                                }.buttonStyle(.plain)
+                                            }
+                                        }.padding(.horizontal)
+                                    }
+                                }.padding(.top, 8)
+                            }
                             if !banners.isEmpty {
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 12) {
@@ -33,7 +56,7 @@ struct HomeView: View {
                                 }.padding(.top, 8)
                             }
                             LazyVStack(spacing: 14) {
-                                ForEach(shops) { shop in
+                                ForEach(displayedShops) { shop in
                                     Button { pushedShop = shop } label: { ShopCard(shop: shop) }
                                         .buttonStyle(.plain)
                                 }
@@ -48,6 +71,10 @@ struct HomeView: View {
                 get: { pushedShop != nil },
                 set: { if !$0 { pushedShop = nil } }
             )) { if let s = pushedShop { ShopView(shop: s) } }
+            .navigationDestination(isPresented: Binding(
+                get: { pushedProduct != nil },
+                set: { if !$0 { pushedProduct = nil } }
+            )) { if let r = pushedProduct { ProductView(route: r) } }
             .navigationTitle("Yumurta")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -63,6 +90,62 @@ struct HomeView: View {
             .sheet(isPresented: $showCityPicker) { cityPicker }
             .task { if loading { await load() } }
         }
+    }
+
+    // Отфильтрованный и отсортированный список
+    private var displayedShops: [Shop] {
+        var list = shops
+        if openOnly { list = list.filter { $0.isOpen == true } }
+        switch sortBy {
+        case "rating": list.sort { ($0.rating ?? 0) > ($1.rating ?? 0) }
+        case "cook": list.sort { ($0.avgCookTime ?? 99999) < ($1.avgCookTime ?? 99999) }
+        case "reviews": list.sort { ($0.reviewsCount ?? 0) > ($1.reviewsCount ?? 0) }
+        default: break
+        }
+        return list
+    }
+    private var sortLabel: String {
+        switch sortBy {
+        case "rating": return "По рейтингу"
+        case "cook": return "Быстрее"
+        case "reviews": return "Отзывы"
+        default: return "Сортировка"
+        }
+    }
+    // Панель «Открыто» + сортировка
+    private var sortFilterBar: some View {
+        HStack(spacing: 8) {
+            Button { openOnly.toggle() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: openOnly ? "checkmark.circle.fill" : "circle")
+                    Text("Открыто")
+                }
+                .font(.caption).fontWeight(.medium)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(openOnly ? Brand.accent.opacity(0.15) : Brand.card)
+                .foregroundColor(openOnly ? Brand.accent : Brand.text)
+                .clipShape(Capsule())
+            }.buttonStyle(.plain)
+            Spacer()
+            Menu {
+                Picker("Сортировка", selection: $sortBy) {
+                    Text("По умолчанию").tag("default")
+                    Text("По рейтингу").tag("rating")
+                    Text("Быстрее готовят").tag("cook")
+                    Text("Больше отзывов").tag("reviews")
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.up.arrow.down")
+                    Text(sortLabel)
+                }
+                .font(.caption).fontWeight(.medium)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Brand.card).foregroundColor(Brand.accent).clipShape(Capsule())
+            }
+        }
+        .padding(.horizontal).padding(.bottom, 8)
+        .background(Brand.bg)
     }
 
     // Полоса фильтров (таблетки)
@@ -118,6 +201,8 @@ struct HomeView: View {
             cities = try await c; banners = (try? await b) ?? []
             if session.cityId == nil, let first = cities.first { session.cityId = first.id; session.cityName = first.name }
             await loadShops()
+            var pq: [String: String] = [:]; if let cid = session.cityId { pq["city_id"] = String(cid) }
+            popular = (try? await API.shared.list("api/v1/popular", query: pq)) ?? []
         } catch { self.error = error.localizedDescription }
         loading = false
     }

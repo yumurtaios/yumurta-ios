@@ -63,7 +63,12 @@ struct OrderDetailView: View {
     }
     private func isDone(_ s: String?) -> Bool { ["done", "delivered", "completed"].contains(s ?? "") }
     private func canCancel(_ s: String?) -> Bool { ["new", "pending", "accepted"].contains(s ?? "") }
-    private func load() async { loading = true; do { order = try await API.shared.get("api/v1/orders/\(orderId)") } catch {}; loading = false }
+    private func load() async {
+        loading = true
+        do { order = try await API.shared.get("api/v1/orders/\(orderId)") } catch {}
+        loading = false
+        if #available(iOS 16.1, *), let st = order?.status { LiveActivityManager.update(orderId: orderId, status: st) }
+    }
     private func cancel() { Task { try? await API.shared.postVoid("api/v1/orders/\(orderId)/cancel"); await load() } }
     private func repeatOrder() { Task { try? await API.shared.postVoid("api/v1/orders/\(orderId)/repeat"); await load() } }
 }
