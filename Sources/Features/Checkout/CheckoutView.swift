@@ -102,7 +102,7 @@ struct CheckoutView: View {
         Task {
             do {
                 let r: OrderCreateResult = try await API.shared.post("api/v1/orders", body: body)
-                await MainActor.run { Haptics.success(); cart.clear(); result = r; placing = false }
+                await MainActor.run { Haptics.success(); cart.clear(); result = r; placing = false; AppReview.recordOrderAndMaybeAsk() }
             } catch { await MainActor.run { Haptics.error(); self.error = error.localizedDescription; placing = false } }
         }
     }

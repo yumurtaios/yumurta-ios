@@ -33,7 +33,7 @@ struct CatalogView: View {
                 }
             }
             Group {
-                if loading { LoadingView() }
+                if loading { ProductGridSkeleton() }
                 else if shown.isEmpty { EmptyBox(icon: "🛍", title: "Пока пусто") }
                 else {
                     ScrollView {

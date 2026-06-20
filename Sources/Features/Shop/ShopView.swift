@@ -17,7 +17,7 @@ struct ShopView: View {
 
     var body: some View {
         Group {
-            if loading { LoadingView() }
+            if loading { ProductGridSkeleton() }
             else if let e = error { ErrorBox(message: e) { Task { await load() } } }
             else {
                 ScrollView {

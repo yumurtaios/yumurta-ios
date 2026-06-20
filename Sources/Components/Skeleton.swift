@@ -56,3 +56,23 @@ struct ShopListSkeleton: View {
         .disabled(true)
     }
 }
+
+
+/// Скелетон сетки товаров (заведение, каталог).
+struct ProductGridSkeleton: View {
+    private let cols = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: cols, spacing: 12) {
+                ForEach(0..<6, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Rectangle().fill(Brand.chip).frame(height: 130).shimmering()
+                        SkeletonBox(height: 12).frame(width: 100)
+                        SkeletonBox(height: 12).frame(width: 60)
+                    }
+                    .padding(8).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+            }.padding()
+        }.disabled(true)
+    }
+}
