@@ -14,10 +14,23 @@ struct SearchView: View {
     @State private var products: [Product] = []
     @State private var loading = false
     @State private var photos: [Int: String] = SearchPhotoCache.map
+    @State private var recent: [RecentProduct] = RecentStore.load()
 
     var body: some View {
         NavigationStack {
             List {
+                if q.trimmingCharacters(in: .whitespaces).count < 2 && !recent.isEmpty {
+                    Section("Недавно смотрели") {
+                        ForEach(recent) { r in
+                            NavigationLink(value: ProductRoute(id: r.id, shopId: r.shopId, shopName: r.shopName)) {
+                                HStack {
+                                    RemoteImage(path: r.photo).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 8))
+                                    Text(r.name); Spacer(); Text(Money.rub(r.price)).foregroundColor(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
                 if !shops.isEmpty {
                     Section("Заведения") {
                         ForEach(shops) { s in
@@ -48,6 +61,7 @@ struct SearchView: View {
             .searchable(text: $q, prompt: "Блюда и заведения")
             .onChange(of: q) { _ in Task { await search() } }
             .task { await loadPhotoMap() }
+            .onAppear { recent = RecentStore.load() }
         }
     }
 

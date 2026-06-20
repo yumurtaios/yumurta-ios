@@ -34,6 +34,7 @@ struct ProfileView: View {
                             }
                         }
                         Section {
+                            NavigationLink { EditProfileView() } label: { Label("Редактировать профиль", systemImage: "person.text.rectangle") }
                             NavigationLink { FavoritesView() } label: { Label("Избранное", systemImage: "heart.fill") }
                             NavigationLink { BonusesView() } label: { Label("История бонусов", systemImage: "clock.arrow.circlepath") }
                             NavigationLink { AddressesView() } label: { Label("Мои адреса", systemImage: "mappin.and.ellipse") }

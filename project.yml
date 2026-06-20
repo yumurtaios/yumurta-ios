@@ -15,6 +15,10 @@ targets:
     dependencies:
       - package: Firebase
         product: FirebaseMessaging
+      - package: Firebase
+        product: FirebaseAnalytics
+      - package: Firebase
+        product: FirebaseCrashlytics
     info:
       path: Generated/Info.plist
       properties:

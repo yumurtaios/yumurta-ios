@@ -20,18 +20,32 @@ struct RootView: View {
     @State private var tab = 0
     @State private var locked = UserDefaults.standard.bool(forKey: "biometricLock")
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("onboarded") private var onboarded = false
+    @StateObject private var net = NetworkMonitor.shared
 
     var body: some View {
         ZStack {
-            TabView(selection: $tab) {
-                HomeView().tabItem { Label("Главная", systemImage: "house.fill") }.tag(0)
-                SearchView().tabItem { Label("Поиск", systemImage: "magnifyingglass") }.tag(1)
-                CartView().tabItem { Label("Корзина", systemImage: "cart.fill") }.tag(2)
-                    .badge(cart.count == 0 ? 0 : cart.count)
-                OrdersView().tabItem { Label("Заказы", systemImage: "bag.fill") }.tag(3)
-                ProfileView().tabItem { Label("Профиль", systemImage: "person.fill") }.tag(4)
+            VStack(spacing: 0) {
+                if !net.online {
+                    Text("Нет подключения к интернету")
+                        .font(.footnote).fontWeight(.semibold).foregroundColor(.white)
+                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .background(Color.red)
+                }
+                TabView(selection: $tab) {
+                    HomeView().tabItem { Label("Главная", systemImage: "house.fill") }.tag(0)
+                    SearchView().tabItem { Label("Поиск", systemImage: "magnifyingglass") }.tag(1)
+                    CartView().tabItem { Label("Корзина", systemImage: "cart.fill") }.tag(2)
+                        .badge(cart.count == 0 ? 0 : cart.count)
+                    OrdersView().tabItem { Label("Заказы", systemImage: "bag.fill") }.tag(3)
+                    ProfileView().tabItem { Label("Профиль", systemImage: "person.fill") }.tag(4)
+                }
             }
             if locked { LockView(locked: $locked) }
+        }
+        .animation(.easeInOut, value: net.online)
+        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) {
+            OnboardingView(onFinish: { onboarded = true })
         }
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
         .task {

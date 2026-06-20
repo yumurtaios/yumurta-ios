@@ -77,6 +77,7 @@ struct ProductView: View {
             cart.add(product: d, modifierIds: Array(selected), options: opts,
                      shopId: route.shopId ?? d.shopId ?? 0, shopName: route.shopName ?? d.shopName)
             added = true
+            Haptics.success()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() }
         } label: {
             Text(added ? "Добавлено ✓" : "Добавить в корзину — \(Money.rub((d.price ?? 0) + extra))")
@@ -86,7 +87,7 @@ struct ProductView: View {
         }.padding().background(.bar)
     }
 
-    private func toggle(_ id: Int) { if selected.contains(id) { selected.remove(id) } else { selected.insert(id) } }
+    private func toggle(_ id: Int) { Haptics.selection(); if selected.contains(id) { selected.remove(id) } else { selected.insert(id) } }
 
     private func loadFav() async {
         if let ids: [Int] = try? await API.shared.list("api/v1/product-favorites/ids") { isFav = ids.contains(route.id) }
@@ -100,7 +101,12 @@ struct ProductView: View {
     }
     private func load() async {
         loading = true; error = nil
-        do { detail = try await API.shared.get("api/v1/products/\(route.id)") }
+        do {
+            let d: ProductDetail = try await API.shared.get("api/v1/products/\(route.id)")
+            detail = d
+            RecentStore.add(RecentProduct(id: d.id, name: d.name ?? "", photo: d.photos?.first?.pathWebp,
+                                          price: d.price, shopId: d.shopId, shopName: d.shopName))
+        }
         catch { self.error = error.localizedDescription }
         loading = false
     }

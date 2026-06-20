@@ -1,0 +1,58 @@
+import SwiftUI
+
+/// Эффект мерцания для плейсхолдеров загрузки.
+struct Shimmer: ViewModifier {
+    @State private var move = false
+    func body(content: Content) -> some View {
+        content
+            .overlay(
+                GeometryReader { geo in
+                    LinearGradient(
+                        colors: [.clear, Color.white.opacity(0.45), .clear],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                    .frame(width: geo.size.width)
+                    .offset(x: move ? geo.size.width : -geo.size.width)
+                }
+                .mask(content)
+            )
+            .onAppear {
+                withAnimation(.linear(duration: 1.1).repeatForever(autoreversing: false)) { move = true }
+            }
+    }
+}
+extension View { func shimmering() -> some View { modifier(Shimmer()) } }
+
+/// Прямоугольный плейсхолдер.
+struct SkeletonBox: View {
+    var height: CGFloat = 16
+    var corner: CGFloat = 8
+    var body: some View {
+        RoundedRectangle(cornerRadius: corner).fill(Brand.chip).frame(height: height).shimmering()
+    }
+}
+
+/// Скелетон списка заведений (главный экран).
+struct ShopListSkeleton: View {
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                ForEach(0..<5, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Rectangle().fill(Brand.chip).frame(height: 150).shimmering()
+                        HStack(spacing: 12) {
+                            Circle().fill(Brand.chip).frame(width: 44, height: 44)
+                            VStack(alignment: .leading, spacing: 6) {
+                                SkeletonBox(height: 14).frame(width: 150)
+                                SkeletonBox(height: 10).frame(width: 90)
+                            }
+                            Spacer()
+                        }.padding(12)
+                    }
+                    .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+            }.padding()
+        }
+        .disabled(true)
+    }
+}

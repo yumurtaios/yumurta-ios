@@ -18,7 +18,7 @@ struct HomeView: View {
                 // не пересекается с карточками заведений.
                 filterBar
                 Group {
-                    if loading { LoadingView() }
+                    if loading { ShopListSkeleton() }
                     else if let e = error { ErrorBox(message: e) { Task { await load() } } }
                     else {
                         ScrollView {
