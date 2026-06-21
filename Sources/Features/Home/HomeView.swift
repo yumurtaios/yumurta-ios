@@ -95,7 +95,7 @@ struct HomeView: View {
     // Отфильтрованный и отсортированный список
     private var displayedShops: [Shop] {
         var list = shops
-        if openOnly { list = list.filter { $0.isOpen == true } }
+        if openOnly { list = list.filter { $0.isOpen != false } }
         switch sortBy {
         case "rating": list.sort { ($0.rating ?? 0) > ($1.rating ?? 0) }
         case "cook": list.sort { ($0.avgCookTime ?? 99999) < ($1.avgCookTime ?? 99999) }

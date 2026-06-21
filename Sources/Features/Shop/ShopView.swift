@@ -14,7 +14,14 @@ struct ShopView: View {
     @State private var services: [ServiceItem] = []
     @State private var showDetails = false
     @State private var productQuery = ""
+    @State private var pushedProduct: ProductRoute?
     @Environment(\.openURL) private var openURL
+
+    /// Первая непустая картинка для шапки (пропускаем пустые строки и nil).
+    private var headerPath: String? {
+        [detail?.cover, detail?.banner, shop.cover, shop.banner, detail?.logo, shop.logo]
+            .compactMap { $0 }.first { !$0.isEmpty }
+    }
 
     var body: some View {
         Group {
@@ -22,7 +29,7 @@ struct ShopView: View {
             else if let e = error { ErrorBox(message: e) { Task { await load() } } }
             else {
                 ScrollView {
-                    RemoteImage(path: detail?.cover ?? detail?.banner ?? shop.cover ?? shop.banner ?? shop.logo).frame(height: 180).frame(maxWidth: .infinity).clipped()
+                    RemoteImage(path: headerPath).frame(height: 180).frame(maxWidth: .infinity).clipped()
                     VStack(alignment: .leading, spacing: 8) {
                         Text(detail?.name ?? shop.name ?? "—").font(.title2).bold()
                         if let d = detail?.description, !d.isEmpty { Text(d).font(.subheadline).foregroundColor(.secondary) }
@@ -128,7 +135,7 @@ struct ShopView: View {
                     }
                     LazyVStack(spacing: 12) {
                         ForEach(shownProducts) { p in
-                            NavigationLink(value: ProductRoute(id: p.id, shopId: shop.id, shopName: detail?.name ?? shop.name)) {
+                            Button { pushedProduct = ProductRoute(id: p.id, shopId: shop.id, shopName: detail?.name ?? shop.name) } label: {
                                 ProductRow(product: p)
                             }.buttonStyle(.plain)
                         }
@@ -138,7 +145,10 @@ struct ShopView: View {
         }
         .background(Brand.bg.ignoresSafeArea())
         .navigationTitle(shop.name ?? "Заведение").navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
+        .navigationDestination(isPresented: Binding(
+            get: { pushedProduct != nil },
+            set: { if !$0 { pushedProduct = nil } }
+        )) { if let r = pushedProduct { ProductView(route: r) } }
         .toolbar {
             if let slug = shop.slug {
                 ToolbarItem(placement: .topBarTrailing) {
