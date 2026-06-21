@@ -136,6 +136,7 @@ struct Application: Codable, Identifiable { let id: Int; let status: String?; le
 struct Review: Codable, Identifiable {
     var id: String { "\(author ?? "")-\(createdAt ?? "")" }
     @LenientInt var ratingOverall: Int?; let text: String?; let author: String?; @LenientInt var isVerified: Int?; let createdAt: String?
+    let photos: [String]?
 }
 
 // ---- Тела запросов (camelCase -> snake_case автоматически) ----
@@ -144,7 +145,9 @@ struct ReturnCreateBody: Encodable { let orderId: Int; let type: String; let rea
 struct AppointmentBody: Encodable { let slotId: Int }
 struct SocialBody: Encodable { let provider: String; let code: String }
 struct NpsBody: Encodable { let score: Int; let comment: String? }
-struct ReviewBody: Encodable { let shopId: Int?; let orderId: Int?; let ratingOverall: Int; let text: String? }
+struct PromoCheckBody: Encodable { let code: String; let subtotal: Double }
+struct PromoResult: Decodable { @LenientDouble var discount: Double?; let type: String? }
+struct ReviewBody: Encodable { let shopId: Int?; let orderId: Int?; let ratingOverall: Int; let text: String?; let photos: [String]? }
 struct ComplaintBody: Encodable { let targetType: String; let targetId: Int; let reason: String }
 struct PushBody: Encodable { let token: String; let platform: String }
 struct AddressBody: Encodable {

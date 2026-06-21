@@ -15,10 +15,27 @@ struct SearchView: View {
     @State private var loading = false
     @State private var photos: [Int: String] = SearchPhotoCache.map
     @State private var recent: [RecentProduct] = RecentStore.load()
+    @State private var history: [String] = SearchHistoryStore.load()
+    @State private var searchTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
             List {
+                if q.trimmingCharacters(in: .whitespaces).count < 2 && !history.isEmpty {
+                    Section("Недавние запросы") {
+                        ForEach(history, id: \.self) { term in
+                            Button { q = term } label: {
+                                HStack {
+                                    Image(systemName: "clock.arrow.circlepath").foregroundColor(.secondary)
+                                    Text(term).foregroundColor(Brand.text)
+                                    Spacer()
+                                }
+                            }
+                        }
+                        Button("Очистить историю", role: .destructive) { SearchHistoryStore.clear(); history = [] }
+                            .font(.subheadline)
+                    }
+                }
                 if q.trimmingCharacters(in: .whitespaces).count < 2 && !recent.isEmpty {
                     Section("Недавно смотрели") {
                         ForEach(recent) { r in
@@ -59,9 +76,15 @@ struct SearchView: View {
             .navigationDestination(for: Shop.self) { ShopView(shop: $0) }
             .navigationDestination(for: ProductRoute.self) { ProductView(route: $0) }
             .searchable(text: $q, prompt: "Блюда и заведения")
-            .onChange(of: q) { _ in Task { await search() } }
+            .onChange(of: q) { _ in
+                searchTask?.cancel()
+                searchTask = Task {
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    if !Task.isCancelled { await search() }
+                }
+            }
             .task { await loadPhotoMap() }
-            .onAppear { recent = RecentStore.load() }
+            .onAppear { recent = RecentStore.load(); history = SearchHistoryStore.load() }
         }
     }
 
@@ -72,6 +95,7 @@ struct SearchView: View {
         do {
             let r: SearchResult = try await API.shared.get("api/v1/search/smart", query: ["q": query])
             shops = r.shops ?? []; products = r.products ?? []
+            if !shops.isEmpty || !products.isEmpty { SearchHistoryStore.add(query); history = SearchHistoryStore.load() }
             await loadPhotoMap()                 // на случай, если ещё не загрузили
         } catch { shops = []; products = [] }
         loading = false

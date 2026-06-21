@@ -4,9 +4,9 @@ private struct OrderItemBody: Encodable { let productId: Int; let qty: Int; let 
     enum CodingKeys: String, CodingKey { case productId = "product_id", qty, modifiers } }
 private struct OrderBody: Encodable {
     let shopId: Int; let items: [OrderItemBody]; let deliveryType: String
-    let paymentType: String; let address: String?; let comment: String?
+    let paymentType: String; let address: String?; let comment: String?; let tip: Double?; let promoCode: String?
     enum CodingKeys: String, CodingKey {
-        case shopId = "shop_id", items, deliveryType = "delivery_type", paymentType = "payment_type", address, comment
+        case shopId = "shop_id", items, deliveryType = "delivery_type", paymentType = "payment_type", address, comment, tip, promoCode = "promo_code"
     }
 }
 
@@ -26,6 +26,13 @@ struct CheckoutView: View {
     @State private var result: OrderCreateResult?
     @State private var scheduledOn = false
     @State private var scheduledTime = Date()
+    @State private var tip: Double = 0
+    @State private var promoInput = ""
+    @State private var promoApplied: String?
+    @State private var promoDiscount: Double = 0
+    @State private var promoError: String?
+    @State private var checkingPromo = false
+    private var payTotal: Double { max(0, cart.total + fee + tip - promoDiscount) }
 
     var body: some View {
         NavigationStack {
@@ -68,16 +75,52 @@ struct CheckoutView: View {
                         }
                     }
                     Section("Комментарий") { TextField("Пожелания к заказу", text: $comment, axis: .vertical) }
+                    if delivery == "delivery" {
+                        Section("Чаевые курьеру") {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach([0.0, 50.0, 100.0, 150.0], id: \.self) { amount in
+                                        Button { tip = amount } label: {
+                                            Text(amount == 0 ? "Без чаевых" : Money.rub(amount))
+                                                .font(.subheadline).fontWeight(.medium)
+                                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                                .background(tip == amount ? Brand.accent : Brand.card)
+                                                .foregroundColor(tip == amount ? .white : Brand.text)
+                                                .clipShape(Capsule())
+                                        }.buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Section("Промокод") {
+                        HStack {
+                            TextField("Введите промокод", text: $promoInput)
+                                .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                                .disabled(promoApplied != nil)
+                            if promoApplied != nil {
+                                Button("Убрать") { promoApplied = nil; promoDiscount = 0; promoInput = ""; promoError = nil }
+                                    .foregroundColor(Brand.red)
+                            } else {
+                                Button(checkingPromo ? "…" : "Применить") { checkPromo() }
+                                    .disabled(promoInput.trimmingCharacters(in: .whitespaces).isEmpty || checkingPromo)
+                            }
+                        }
+                        if let pe = promoError { Text(pe).foregroundColor(Brand.red).font(.caption) }
+                        if let pa = promoApplied { Text("Промокод \(pa) применён").foregroundColor(.green).font(.caption) }
+                    }
                     Section("Итого") {
                         HStack { Text("Товары"); Spacer(); Text(Money.rub(cart.total)).foregroundColor(.secondary) }
                         if fee > 0 { HStack { Text("Сервисный сбор"); Spacer(); Text(Money.rub(fee)).foregroundColor(.secondary) } }
-                        HStack { Text("К оплате").bold(); Spacer(); Text(Money.rub(cart.total + fee)).bold() }
+                        if tip > 0 { HStack { Text("Чаевые курьеру"); Spacer(); Text(Money.rub(tip)).foregroundColor(.secondary) } }
+                        if promoDiscount > 0 { HStack { Text("Скидка по промокоду"); Spacer(); Text("−" + Money.rub(promoDiscount)).foregroundColor(.green) } }
+                        HStack { Text("К оплате").bold(); Spacer(); Text(Money.rub(payTotal)).bold() }
                     }
                     if let e = error { Text(e).foregroundColor(Brand.red).font(.footnote) }
                     Section {
                         Button(action: place) {
                             HStack { Spacer()
-                                if placing { ProgressView() } else { Text("Заказать — \(Money.rub(cart.total + fee))").bold() }
+                                if placing { ProgressView() } else { Text("Заказать — \(Money.rub(payTotal))").bold() }
                                 Spacer() }
                         }.disabled(placing)
                     }
@@ -100,6 +143,29 @@ struct CheckoutView: View {
         } catch {}
     }
 
+    private func checkPromo() {
+        let code = promoInput.trimmingCharacters(in: .whitespaces).uppercased()
+        guard !code.isEmpty else { return }
+        checkingPromo = true; promoError = nil
+        Task {
+            do {
+                let r: PromoResult = try await API.shared.post("api/v1/promo/check", body: PromoCheckBody(code: code, subtotal: cart.total))
+                await MainActor.run {
+                    promoDiscount = r.discount ?? 0
+                    promoApplied = code
+                    checkingPromo = false
+                    if promoDiscount > 0 { Haptics.success() } else { promoError = "Скидка не применима к этому заказу" }
+                }
+            } catch {
+                await MainActor.run {
+                    promoError = "Промокод недействителен или не подходит к заказу"
+                    promoDiscount = 0; promoApplied = nil; checkingPromo = false
+                    Haptics.error()
+                }
+            }
+        }
+    }
+
     private func place() {
         guard let shopId = cart.shopId else { error = "Корзина пуста"; return }
         placing = true; error = nil
@@ -112,7 +178,9 @@ struct CheckoutView: View {
         }
         let body = OrderBody(shopId: shopId, items: items, deliveryType: delivery, paymentType: payment,
                              address: delivery == "delivery" ? manualAddress : nil,
-                             comment: fullComment.isEmpty ? nil : fullComment)
+                             comment: fullComment.isEmpty ? nil : fullComment,
+                             tip: (delivery == "delivery" && tip > 0) ? tip : nil,
+                             promoCode: promoApplied)
         Task {
             do {
                 let r: OrderCreateResult = try await API.shared.post("api/v1/orders", body: body)

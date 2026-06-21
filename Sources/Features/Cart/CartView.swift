@@ -7,6 +7,8 @@ struct CartView: View {
     @State private var showAuth = false
     @State private var shop: ShopDetail?
     private var fee: Double { Fees.service(subtotal: cart.total, shop: shop) }
+    private var minOrder: Double { shop?.minOrder ?? 0 }
+    private var belowMin: Bool { minOrder > 0 && cart.total < minOrder }
 
     var body: some View {
         NavigationStack {
@@ -35,9 +37,9 @@ struct CartView: View {
                                         }
                                     }.buttonStyle(.plain)
                                     HStack(spacing: 14) {
-                                        Button { cart.dec(line.key) } label: { Image(systemName: "minus.circle.fill").font(.title3) }
+                                        Button { cart.dec(line.key) } label: { Image(systemName: "minus.circle.fill").font(.title3) }.accessibilityLabel("Уменьшить количество")
                                         Text("\(line.qty)").bold().frame(minWidth: 22)
-                                        Button { cart.inc(line.key) } label: { Image(systemName: "plus.circle.fill").font(.title3) }
+                                        Button { cart.inc(line.key) } label: { Image(systemName: "plus.circle.fill").font(.title3) }.accessibilityLabel("Увеличить количество")
                                     }.buttonStyle(.plain).foregroundColor(Brand.accent)
                                 }
                             }
@@ -46,19 +48,41 @@ struct CartView: View {
                 }
             }
             .navigationTitle("Корзина")
+            .toolbar {
+                if !cart.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Очистить", role: .destructive) { Haptics.warning(); cart.clear() }
+                    }
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 if !cart.isEmpty {
                     VStack(spacing: 8) {
                         if fee > 0 {
                             HStack { Text("Сервисный сбор").foregroundColor(.secondary); Spacer(); Text(Money.rub(fee)).foregroundColor(.secondary) }.font(.subheadline)
                         }
+                        if belowMin {
+                            VStack(spacing: 4) {
+                                HStack {
+                                    Text("До минимального заказа: \(Money.rub(minOrder - cart.total))").font(.caption).foregroundColor(.secondary)
+                                    Spacer()
+                                    Text("мин. \(Money.rub(minOrder))").font(.caption).foregroundColor(.secondary)
+                                }
+                                ProgressView(value: min(cart.total / max(minOrder, 1), 1.0)).tint(Brand.accent)
+                            }
+                        }
                         Button {
                             if session.isLoggedIn { showCheckout = true } else { showAuth = true }
                         } label: {
-                            HStack { Text("Оформить"); Spacer(); Text(Money.rub(cart.total + fee)) }
-                                .bold().frame(maxWidth: .infinity).padding()
-                                .background(Brand.accent).foregroundColor(.white).clipShape(RoundedRectangle(cornerRadius: 14))
+                            HStack {
+                                Text(belowMin ? "Минимум \(Money.rub(minOrder))" : "Оформить")
+                                Spacer()
+                                if !belowMin { Text(Money.rub(cart.total + fee)) }
+                            }
+                            .bold().frame(maxWidth: .infinity).padding()
+                            .background(belowMin ? Color.gray : Brand.accent).foregroundColor(.white).clipShape(RoundedRectangle(cornerRadius: 14))
                         }
+                        .disabled(belowMin)
                     }.padding().background(.bar)
                 }
             }

@@ -110,3 +110,25 @@ struct ProfileSkeleton: View {
         }.padding()
     }
 }
+
+
+/// Универсальный скелетон списка строк (уведомления, адреса, возвраты и т.п.).
+struct ListRowsSkeleton: View {
+    var rows: Int = 6
+    var body: some View {
+        VStack(spacing: 12) {
+            ForEach(0..<rows, id: \.self) { _ in
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 8).fill(Brand.chip).frame(width: 38, height: 38).shimmering()
+                    VStack(alignment: .leading, spacing: 6) {
+                        SkeletonBox(height: 13).frame(maxWidth: .infinity)
+                        SkeletonBox(height: 10).frame(width: 120)
+                    }
+                }
+            }
+            Spacer()
+        }
+        .padding()
+        .disabled(true)
+    }
+}

@@ -22,6 +22,7 @@ struct RootView: View {
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("onboarded") private var onboarded = false
     @StateObject private var net = NetworkMonitor.shared
+    @StateObject private var router = DeepLinkRouter.shared
 
     var body: some View {
         ZStack {
@@ -44,6 +45,9 @@ struct RootView: View {
             if locked { LockView(locked: $locked) }
         }
         .animation(.easeInOut, value: net.online)
+        .onChange(of: router.requestedTab) { newTab in
+            if let t = newTab { tab = t; router.requestedTab = nil }
+        }
         .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) {
             OnboardingView(onFinish: { onboarded = true })
         }

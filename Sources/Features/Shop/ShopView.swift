@@ -13,6 +13,7 @@ struct ShopView: View {
     @State private var isFavorite = false
     @State private var services: [ServiceItem] = []
     @State private var showDetails = false
+    @State private var productQuery = ""
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -103,6 +104,17 @@ struct ShopView: View {
                         }
                     }
 
+                    if products.count > 8 {
+                        HStack {
+                            Image(systemName: "magnifyingglass").foregroundColor(.secondary)
+                            TextField("Поиск по меню", text: $productQuery)
+                            if !productQuery.isEmpty {
+                                Button { productQuery = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.secondary) }
+                            }
+                        }
+                        .padding(10).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal)
+                    }
                     if let cats = detail?.categories, !cats.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -110,6 +122,9 @@ struct ShopView: View {
                                 ForEach(cats) { c in catChip(c.name ?? "—", c.id) }
                             }.padding(.horizontal)
                         }
+                    }
+                    if shownProducts.isEmpty && !productQuery.isEmpty {
+                        Text("Ничего не найдено").foregroundColor(.secondary).padding()
                     }
                     LazyVStack(spacing: 12) {
                         ForEach(shownProducts) { p in
@@ -151,7 +166,12 @@ struct ShopView: View {
         .task { if loading { await load() } }
     }
 
-    private var shownProducts: [Product] { selectedCat == 0 ? products : products.filter { $0.categoryId == selectedCat } }
+    private var shownProducts: [Product] {
+        var list = selectedCat == 0 ? products : products.filter { $0.categoryId == selectedCat }
+        let q = productQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        if !q.isEmpty { list = list.filter { ($0.name ?? "").lowercased().contains(q) } }
+        return list
+    }
 
     private func catChip(_ title: String, _ id: Int) -> some View {
         Button { selectedCat = id } label: {

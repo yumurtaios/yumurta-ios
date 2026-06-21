@@ -12,6 +12,7 @@ struct ProductView: View {
     @State private var error: String?
     @State private var added = false
     @State private var isFav = false
+    @State private var related: [Product] = []
 
     var body: some View {
         Group {
@@ -57,6 +58,26 @@ struct ProductView: View {
                                 }
                             }
                         }
+                        if !related.isEmpty {
+                            Divider()
+                            Text("ДРУГИЕ ТОВАРЫ ЗАВЕДЕНИЯ").font(.caption).bold().foregroundColor(.secondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(related.prefix(12)) { p in
+                                        NavigationLink {
+                                            ProductView(route: ProductRoute(id: p.id, shopId: p.shopId, shopName: d.shopName))
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                RemoteImage(path: p.photo).frame(width: 120, height: 120).clipped().clipShape(RoundedRectangle(cornerRadius: 10))
+                                                Text(p.name ?? "—").font(.caption).foregroundColor(Brand.text).lineLimit(2)
+                                                    .frame(width: 120, alignment: .leading)
+                                                Text(Money.rub(p.price)).font(.caption).bold().foregroundColor(Brand.accent)
+                                            }.frame(width: 120)
+                                        }.buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
                     }.padding()
                 }
                 .safeAreaInset(edge: .bottom) { addBar(d) }
@@ -65,7 +86,7 @@ struct ProductView: View {
         .background(Brand.bg.ignoresSafeArea())
         .navigationTitle(route.shopName ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) {
-            Button { toggleFav() } label: { Image(systemName: isFav ? "heart.fill" : "heart").foregroundColor(Brand.accent) }
+            Button { toggleFav() } label: { Image(systemName: isFav ? "heart.fill" : "heart").foregroundColor(Brand.accent) }.accessibilityLabel(isFav ? "Убрать из избранного" : "Добавить в избранное")
         } }
         .task { if loading { await load() }; await loadFav() }
     }
@@ -106,6 +127,13 @@ struct ProductView: View {
             detail = d
             RecentStore.add(RecentProduct(id: d.id, name: d.name ?? "", photo: d.photos?.first?.pathWebp,
                                           price: d.price, shopId: d.shopId, shopName: d.shopName))
+            if let slug = d.shopSlug {
+                Task { @MainActor in
+                    if let list: [Product] = try? await API.shared.list("api/v1/shops/\(slug)/products") {
+                        related = list.filter { $0.id != d.id }
+                    }
+                }
+            }
         }
         catch { self.error = error.localizedDescription }
         loading = false

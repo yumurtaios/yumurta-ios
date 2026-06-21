@@ -5,7 +5,7 @@ struct ReturnsView: View {
     @State private var loading = true
     var body: some View {
         Group {
-            if loading { LoadingView() }
+            if loading { ListRowsSkeleton() }
             else if items.isEmpty { EmptyBox(icon: "↩️", title: "Возвратов нет", subtitle: "Оформить возврат можно из карточки заказа") }
             else {
                 List(items) { r in

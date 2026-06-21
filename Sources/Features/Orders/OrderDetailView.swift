@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct OrderDetailView: View {
     let orderId: Int
@@ -107,6 +108,8 @@ struct ReviewSheet: View {
     @State private var rating = 5
     @State private var text = ""
     @State private var sending = false
+    @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var images: [UIImage] = []
     var body: some View {
         NavigationStack {
             Form {
@@ -116,14 +119,42 @@ struct ReviewSheet: View {
                             .onTapGesture { rating = i } } }
                 }
                 Section("Отзыв") { TextField("Расскажите о заказе", text: $text, axis: .vertical) }
+                Section("Фото (необязательно)") {
+                    PhotosPicker(selection: $pickerItems, maxSelectionCount: 3, matching: .images) {
+                        Label("Добавить фото", systemImage: "photo.on.rectangle")
+                    }
+                    if !images.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Array(images.enumerated()), id: \.offset) { _, img in
+                                    Image(uiImage: img).resizable().scaledToFill()
+                                        .frame(width: 70, height: 70).clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+                            }
+                        }
+                    }
+                }
                 Button(action: send) { HStack { Spacer(); if sending { ProgressView() } else { Text("Опубликовать").bold() }; Spacer() } }.disabled(sending)
             }
             .navigationTitle("Отзыв").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+            .onChange(of: pickerItems) { items in
+                Task {
+                    var imgs: [UIImage] = []
+                    for item in items.prefix(3) {
+                        if let data = try? await item.loadTransferable(type: Data.self), let ui = UIImage(data: data) { imgs.append(ui) }
+                    }
+                    await MainActor.run { images = imgs }
+                }
+            }
         }
     }
     private func send() {
         sending = true
-        Task { try? await API.shared.postVoid("api/v1/reviews", body: ReviewBody(shopId: nil, orderId: orderId, ratingOverall: rating, text: text.isEmpty ? nil : text)); await MainActor.run { dismiss() } }
+        let photos = images.compactMap { ReviewImage.base64($0) }
+        Task {
+            try? await API.shared.postVoid("api/v1/reviews", body: ReviewBody(shopId: nil, orderId: orderId, ratingOverall: rating, text: text.isEmpty ? nil : text, photos: photos.isEmpty ? nil : photos))
+            await MainActor.run { dismiss() }
+        }
     }
 }

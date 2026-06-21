@@ -57,6 +57,15 @@ private struct ReviewRow: View {
             if let t = review.text, !t.isEmpty {
                 Text(t).font(.subheadline).foregroundColor(Brand.text)
             }
+            if let photos = review.photos, !photos.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(photos, id: \.self) { ph in
+                            RemoteImage(path: ph).frame(width: 90, height: 90).clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                }
+            }
             if let d = review.createdAt, !d.isEmpty {
                 Text(d).font(.caption2).foregroundColor(.secondary)
             }

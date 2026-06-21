@@ -6,7 +6,7 @@ struct AddressesView: View {
     @State private var showAdd = false
     var body: some View {
         Group {
-            if loading { LoadingView() }
+            if loading { ListRowsSkeleton() }
             else if items.isEmpty { EmptyBox(icon: "📍", title: "Адресов нет") }
             else {
                 List {
