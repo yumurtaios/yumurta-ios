@@ -19,7 +19,7 @@ struct RootView: View {
     @EnvironmentObject var cart: Cart
     @State private var tab = 0
     @State private var locked = UserDefaults.standard.bool(forKey: "biometricLock")
-    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appearance") private var appearance = "light"
     @AppStorage("onboarded") private var onboarded = false
     @StateObject private var net = NetworkMonitor.shared
     @StateObject private var router = DeepLinkRouter.shared

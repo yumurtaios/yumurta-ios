@@ -3,7 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("pushEnabled") private var pushEnabled = false
     @AppStorage("biometricLock") private var biometricLock = false
-    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appearance") private var appearance = "light"
     @AppStorage("onboarded") private var onboarded = false
     @EnvironmentObject var session: Session
     @State private var showDeleteConfirm = false

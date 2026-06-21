@@ -17,10 +17,14 @@ struct ShopView: View {
     @State private var pushedProduct: ProductRoute?
     @Environment(\.openURL) private var openURL
 
-    /// Первая непустая картинка для шапки (пропускаем пустые строки и nil).
-    private var headerPath: String? {
+    /// Баннер для шапки (первая непустая картинка).
+    private var bannerPath: String? {
         [detail?.cover, detail?.banner, shop.cover, shop.banner, detail?.logo, shop.logo]
             .compactMap { $0 }.first { !$0.isEmpty }
+    }
+    /// Логотип заведения.
+    private var logoPath: String? {
+        [detail?.logo, shop.logo].compactMap { $0 }.first { !$0.isEmpty }
     }
 
     var body: some View {
@@ -29,9 +33,18 @@ struct ShopView: View {
             else if let e = error { ErrorBox(message: e) { Task { await load() } } }
             else {
                 ScrollView {
-                    RemoteImage(path: headerPath).frame(height: 180).frame(maxWidth: .infinity).clipped()
+                    RemoteImage(path: bannerPath).frame(height: 170).frame(maxWidth: .infinity).clipped()
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(detail?.name ?? shop.name ?? "—").font(.title2).bold()
+                        HStack(spacing: 12) {
+                            if let lp = logoPath {
+                                RemoteImage(path: lp)
+                                    .frame(width: 60, height: 60)
+                                    .background(Color.white)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gray.opacity(0.25), lineWidth: 1))
+                            }
+                            Text(detail?.name ?? shop.name ?? "—").font(.title2).bold()
+                        }
                         if let d = detail?.description, !d.isEmpty { Text(d).font(.subheadline).foregroundColor(.secondary) }
                         HStack(spacing: 14) {
                             if let r = detail?.rating ?? shop.rating { Label(String(format: "%.1f", r), systemImage: "star.fill").foregroundColor(.orange) }
