@@ -145,7 +145,10 @@ struct ReturnCreateBody: Encodable { let orderId: Int; let type: String; let rea
 struct AppointmentBody: Encodable { let slotId: Int }
 struct SocialBody: Encodable { let provider: String; let code: String }
 struct NpsBody: Encodable { let score: Int; let comment: String? }
-struct PromoCheckBody: Encodable { let code: String; let subtotal: Double }
+struct PromoCheckBody: Encodable {
+    let code: String; let subtotal: Double; let shopId: Int?
+    enum CodingKeys: String, CodingKey { case code, subtotal, shopId = "shop_id" }
+}
 struct PromoResult: Decodable { @LenientDouble var discount: Double?; let type: String? }
 struct ReviewBody: Encodable { let shopId: Int?; let orderId: Int?; let ratingOverall: Int; let text: String?; let photos: [String]? }
 struct ComplaintBody: Encodable { let targetType: String; let targetId: Int; let reason: String }

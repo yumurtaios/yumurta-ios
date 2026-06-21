@@ -149,7 +149,7 @@ struct CheckoutView: View {
         checkingPromo = true; promoError = nil
         Task {
             do {
-                let r: PromoResult = try await API.shared.post("api/v1/promo/check", body: PromoCheckBody(code: code, subtotal: cart.total))
+                let r: PromoResult = try await API.shared.post("api/v1/promo/check", body: PromoCheckBody(code: code, subtotal: cart.total, shopId: cart.shopId))
                 await MainActor.run {
                     promoDiscount = r.discount ?? 0
                     promoApplied = code
