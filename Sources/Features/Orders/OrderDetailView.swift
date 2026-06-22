@@ -71,7 +71,13 @@ struct OrderDetailView: View {
         if #available(iOS 16.1, *), let st = order?.status { LiveActivityManager.update(orderId: orderId, status: st) }
     }
     private func cancel() { Task { try? await API.shared.postVoid("api/v1/orders/\(orderId)/cancel"); await load() } }
-    private func repeatOrder() { Task { try? await API.shared.postVoid("api/v1/orders/\(orderId)/repeat"); await load() } }
+    private func repeatOrder() {
+        Task {
+            if await Reorder.perform(orderId: orderId) {
+                DeepLinkRouter.shared.requestedTab = 2   // открыть корзину
+            }
+        }
+    }
 }
 
 struct NpsSheet: View {

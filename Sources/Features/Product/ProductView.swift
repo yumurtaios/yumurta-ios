@@ -13,6 +13,8 @@ struct ProductView: View {
     @State private var added = false
     @State private var isFav = false
     @State private var related: [Product] = []
+    @State private var photoIndex = 0
+    @State private var showGallery = false
 
     var body: some View {
         Group {
@@ -20,14 +22,36 @@ struct ProductView: View {
             else if let e = error { ErrorBox(message: e) { Task { await load() } } }
             else if let d = detail {
                 ScrollView {
-                    TabView {
-                        ForEach(d.photos ?? [], id: \.self) { ph in RemoteImage(path: ph.pathWebp).frame(maxWidth: .infinity) }
-                    }.tabViewStyle(.page).frame(height: 280).background(Color(.tertiarySystemFill))
+                    TabView(selection: $photoIndex) {
+                        ForEach(Array((d.photos ?? []).enumerated()), id: \.offset) { i, ph in
+                            RemoteImage(path: ph.pathWebp).frame(maxWidth: .infinity).tag(i)
+                        }
+                    }
+                    .tabViewStyle(.page).frame(height: 280).background(Color(.tertiarySystemFill))
+                    .onTapGesture { if !(d.photos ?? []).isEmpty { showGallery = true } }
+                    .fullScreenCover(isPresented: $showGallery) {
+                        PhotoGalleryView(photos: (d.photos ?? []).compactMap { $0.pathWebp }, startIndex: photoIndex)
+                    }
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text(d.name ?? "—").font(.title2).bold()
                         Text(Money.rub(d.price)).font(.title3).bold().foregroundColor(Brand.accent)
                         if let desc = d.description, !desc.isEmpty { Text(desc).foregroundColor(.secondary) }
+                        if let combo = d.comboItems, !combo.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("В НАБОР ВХОДИТ").font(.caption).bold().foregroundColor(.secondary)
+                                ForEach(Array(combo.enumerated()), id: \.offset) { _, it in
+                                    HStack(spacing: 10) {
+                                        RemoteImage(path: it.photo).frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 8))
+                                        Text(it.name ?? "—").foregroundColor(Brand.text)
+                                        Spacer(minLength: 0)
+                                        if let q = it.qty, q > 1 { Text("×\(q)").foregroundColor(.secondary) }
+                                    }
+                                }
+                            }
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
                         if let sname = d.shopName, !sname.isEmpty {
                             NavigationLink {
                                 ShopView(shop: Shop(id: d.shopId ?? 0, slug: d.shopSlug, name: d.shopName, logo: nil, cover: nil, banner: nil, rating: nil, category: nil, deliveryTime: nil, isOpen: nil, shopMode: nil, address: nil))
@@ -60,7 +84,7 @@ struct ProductView: View {
                         }
                         if !related.isEmpty {
                             Divider()
-                            Text("ДРУГИЕ ТОВАРЫ ЗАВЕДЕНИЯ").font(.caption).bold().foregroundColor(.secondary)
+                            Text("С ЭТИМ ЧАСТО БЕРУТ").font(.caption).bold().foregroundColor(.secondary)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
                                     ForEach(related.prefix(12)) { p in
@@ -125,13 +149,12 @@ struct ProductView: View {
         do {
             let d: ProductDetail = try await API.shared.get("api/v1/products/\(route.id)")
             detail = d
+            Track.viewItem(id: d.id, name: d.name, price: d.price)
             RecentStore.add(RecentProduct(id: d.id, name: d.name ?? "", photo: d.photos?.first?.pathWebp,
                                           price: d.price, shopId: d.shopId, shopName: d.shopName))
-            if let slug = d.shopSlug {
-                Task { @MainActor in
-                    if let list: [Product] = try? await API.shared.list("api/v1/shops/\(slug)/products") {
-                        related = list.filter { $0.id != d.id }
-                    }
+            Task { @MainActor in
+                if let list: [Product] = try? await API.shared.list("api/v1/products/\(d.id)/recommended") {
+                    related = list.filter { $0.id != d.id }
                 }
             }
         }

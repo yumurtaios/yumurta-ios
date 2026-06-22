@@ -34,6 +34,8 @@ struct ProfileView: View {
                             }
                         }
                         Section {
+                            NavigationLink { LoyaltyView() } label: { Label("Уровень лояльности", systemImage: "crown.fill") }
+                            NavigationLink { ReferralView() } label: { Label("Пригласить друга", systemImage: "gift.fill") }
                             NavigationLink { EditProfileView() } label: { Label("Редактировать профиль", systemImage: "person.text.rectangle") }
                             NavigationLink { FavoritesView() } label: { Label("Избранное", systemImage: "heart.fill") }
                             NavigationLink { BonusesView() } label: { Label("История бонусов", systemImage: "clock.arrow.circlepath") }
@@ -57,6 +59,7 @@ struct ProfileView: View {
             }
             .navigationTitle("Профиль")
             .navigationDestination(for: Shop.self) { ShopView(shop: $0) }
+            .refreshable { if session.isLoggedIn { await load() } }
             .sheet(isPresented: $showAuth) { AuthView() }
             .task { if session.isLoggedIn { await load() } }
             .onChange(of: session.isLoggedIn) { logged in if logged { Task { await load() } } }
@@ -77,7 +80,7 @@ struct FavoritesView: View {
                 Text("Заведения").tag(1)
             }.pickerStyle(.segmented).padding()
             Group {
-                if loading { LoadingView() }
+                if loading { ProfileSkeleton() }
                 else if tab == 0 {
                     if products.isEmpty { EmptyBox(icon: "💔", title: "Нет избранных товаров") }
                     else {

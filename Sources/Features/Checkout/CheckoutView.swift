@@ -128,6 +128,7 @@ struct CheckoutView: View {
                 .navigationTitle("Оформление")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
                 .task {
+                    Track.beginCheckout(value: payTotal)
                     await loadAddresses()
                     if let slug = cart.shopSlug { shop = try? await API.shared.get("api/v1/shops/\(slug)") }
                 }
@@ -190,6 +191,7 @@ struct CheckoutView: View {
                     if #available(iOS 16.1, *) {
                         LiveActivityManager.start(orderId: r.id ?? 0, orderNumber: r.dailyNumber ?? r.id ?? 0, shopName: sName, status: "accepted")
                     }
+                    Track.purchase(orderId: r.id ?? 0, value: payTotal)
                     cart.clear(); result = r; placing = false; AppReview.recordOrderAndMaybeAsk()
                 }
             } catch { await MainActor.run { Haptics.error(); self.error = error.localizedDescription; placing = false } }

@@ -17,7 +17,10 @@ struct ListPayload<T: Decodable>: Decodable {
 }
 
 struct City: Codable, Identifiable, Hashable { let id: Int; let name: String? }
-struct Banner: Codable, Identifiable { let id: Int; let image: String?; let link: String? }
+struct Banner: Codable, Identifiable {
+    let id: Int; let imageWebp: String?; let title: String?; let link: String?
+    var image: String? { imageWebp }
+}
 struct Category: Codable, Identifiable, Hashable { let id: Int; let name: String?; let image: String? }
 
 struct Shop: Codable, Identifiable, Hashable {
@@ -40,9 +43,13 @@ struct Product: Codable, Identifiable, Hashable {
     let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
     let description: String?; let photo: String?; @LenientInt var categoryId: Int?; let hasMods: Bool?; @LenientInt var shopId: Int?
 }
+struct ComboItem: Codable {
+    let name: String?; @LenientInt var qty: Int?; @LenientDouble var price: Double?; let photo: String?
+}
 struct ProductDetail: Codable, Identifiable {
     let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
     let description: String?; let photos: [MediaPhoto]?; let modifierGroups: [ModifierGroup]?; @LenientInt var shopId: Int?; let shopName: String?; let shopSlug: String?
+    let comboItems: [ComboItem]?
 }
 struct ModifierGroup: Codable, Identifiable {
     let id: Int; let name: String?; let type: String?; @LenientBool var isRequired: Bool?
@@ -145,6 +152,27 @@ struct ReturnCreateBody: Encodable { let orderId: Int; let type: String; let rea
 struct AppointmentBody: Encodable { let slotId: Int }
 struct SocialBody: Encodable { let provider: String; let code: String }
 struct NpsBody: Encodable { let score: Int; let comment: String? }
+struct ReferralInfo: Decodable {
+    let code: String?; @LenientInt var invited: Int?; @LenientInt var reward: Int?
+}
+struct LoyaltyLevel: Decodable, Identifiable {
+    let key: String; let name: String; let icon: String
+    @LenientInt var min: Int?; @LenientInt var cashback: Int?
+    var id: String { key }
+}
+struct LoyaltyInfo: Decodable {
+    let level: LoyaltyLevel?; let next: LoyaltyLevel?
+    @LenientInt var doneOrders: Int?; @LenientInt var toNext: Int?
+    @LenientDouble var bonusBalance: Double?
+    let levels: [LoyaltyLevel]?
+}
+struct ReorderData: Decodable {
+    @LenientInt var shopId: Int?; let shopName: String?; let shopSlug: String?
+    let items: [ReorderItem]?
+}
+struct ReorderItem: Decodable {
+    @LenientInt var productId: Int?; @LenientInt var qty: Int?; let name: String?; @LenientDouble var price: Double?; let photo: String?
+}
 struct PromoCheckBody: Encodable {
     let code: String; let subtotal: Double; let shopId: Int?
     enum CodingKeys: String, CodingKey { case code, subtotal, shopId = "shop_id" }

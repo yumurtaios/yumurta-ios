@@ -33,11 +33,15 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIBackgroundModes: [remote-notification]
         ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: ru.marketplace.client
+            CFBundleURLSchemes: [yumurta]
     entitlements:
       path: Generated/YumurtaClient.entitlements
       properties:
         aps-environment: development
         com.apple.developer.applesignin: [Default]
+        com.apple.developer.associated-domains: [applinks:yumurta.ru]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.marketplace.client

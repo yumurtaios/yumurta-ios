@@ -14,6 +14,9 @@ struct HomeView: View {
     @State private var pushedProduct: ProductRoute?
     @State private var sortBy = "default"
     @State private var openOnly = false
+    @State private var recentOrders: [Order] = []
+    @State private var showStories = false
+    @State private var storyIndex = 0
 
     var body: some View {
         NavigationStack {
@@ -27,6 +30,29 @@ struct HomeView: View {
                     else if let e = error { ErrorBox(message: e) { Task { await load() } } }
                     else {
                         ScrollView {
+                            if !recentOrders.isEmpty {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Заказать снова").font(.headline).padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 12) {
+                                            ForEach(recentOrders) { o in
+                                                Button {
+                                                    Task { if await Reorder.perform(orderId: o.id) { DeepLinkRouter.shared.requestedTab = 2 } }
+                                                } label: {
+                                                    HStack(spacing: 10) {
+                                                        RemoteImage(path: o.shopLogo).frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 10))
+                                                        VStack(alignment: .leading, spacing: 2) {
+                                                            Text(o.shopName ?? "Заказ").font(.subheadline).bold().foregroundColor(Brand.text).lineLimit(1)
+                                                            Label("Повторить", systemImage: "arrow.clockwise").font(.caption).foregroundColor(Brand.accent)
+                                                        }
+                                                    }
+                                                    .padding(10).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14))
+                                                }.buttonStyle(.plain)
+                                            }
+                                        }.padding(.horizontal)
+                                    }
+                                }.padding(.top, 8)
+                            }
                             if !popular.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("Популярное в городе").font(.headline).padding(.horizontal)
@@ -47,13 +73,22 @@ struct HomeView: View {
                             }
                             if !banners.isEmpty {
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 12) {
-                                        ForEach(banners) { b in
-                                            RemoteImage(path: b.image).frame(width: 300, height: 140)
-                                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    HStack(spacing: 14) {
+                                        ForEach(Array(banners.enumerated()), id: \.element.id) { i, b in
+                                            Button { storyIndex = i; showStories = true } label: {
+                                                VStack(spacing: 6) {
+                                                    RemoteImage(path: b.image)
+                                                        .frame(width: 64, height: 64).clipShape(Circle())
+                                                        .overlay(Circle().stroke(LinearGradient(colors: [Brand.accent, .orange], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.5))
+                                                    if let t = b.title { Text(t).font(.caption2).foregroundColor(Brand.text).lineLimit(1).frame(width: 68) }
+                                                }
+                                            }.buttonStyle(.plain)
                                         }
                                     }.padding(.horizontal)
                                 }.padding(.top, 8)
+                                .fullScreenCover(isPresented: $showStories) {
+                                    StoriesView(stories: banners, index: storyIndex)
+                                }
                             }
                             LazyVStack(spacing: 14) {
                                 ForEach(displayedShops) { shop in
@@ -203,6 +238,10 @@ struct HomeView: View {
             await loadShops()
             var pq: [String: String] = [:]; if let cid = session.cityId { pq["city_id"] = String(cid) }
             popular = (try? await API.shared.list("api/v1/popular", query: pq)) ?? []
+            if session.isLoggedIn {
+                let orders: [Order] = (try? await API.shared.list("api/v1/orders")) ?? []
+                recentOrders = Array(orders.prefix(6))
+            } else { recentOrders = [] }
         } catch { self.error = error.localizedDescription }
         loading = false
     }

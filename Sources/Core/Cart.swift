@@ -27,6 +27,13 @@ final class Cart: ObservableObject {
 
     private init() { load() }
 
+    /// Заменить корзину набором позиций (для «Заказать снова»).
+    func setLines(_ newLines: [CartLine], shopId: Int, shopName: String?, shopSlug: String?) {
+        lines = newLines
+        self.shopId = shopId; self.shopName = shopName; self.shopSlug = shopSlug
+        save()
+    }
+
     func add(product: ProductDetail, modifierIds: [Int], options: [ModifierOption], shopId: Int, shopName: String?) {
         if self.shopId != nil && self.shopId != shopId { lines = [] } // корзина из одного заведения
         self.shopId = shopId; self.shopName = shopName; self.shopSlug = product.shopSlug
@@ -40,6 +47,7 @@ final class Cart: ObservableObject {
                 modsLabel: chosen.compactMap { $0.name }.joined(separator: ", "),
                 photo: product.photos?.first?.pathWebp))
         }
+        Track.addToCart(id: product.id, name: product.name, price: product.price, qty: 1)
         save()
     }
     func inc(_ key: String) { if let i = lines.firstIndex(where: { $0.key == key }) { lines[i].qty += 1; save() } }

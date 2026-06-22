@@ -48,6 +48,16 @@ struct RootView: View {
         .onChange(of: router.requestedTab) { newTab in
             if let t = newTab { tab = t; router.requestedTab = nil }
         }
+        .onOpenURL { url in router.handle(url: url) }                       // custom scheme yumurta://
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in // Universal Links https://
+            if let url = activity.webpageURL { router.handle(url: url) }
+        }
+        .sheet(isPresented: Binding(
+            get: { router.referralCode != nil },
+            set: { if !$0 { router.referralCode = nil } }
+        )) {
+            NavigationStack { ReferralView(prefillCode: router.referralCode) }
+        }
         .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) {
             OnboardingView(onFinish: { onboarded = true })
         }

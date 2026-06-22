@@ -96,6 +96,7 @@ struct SearchView: View {
             let r: SearchResult = try await API.shared.get("api/v1/search/smart", query: ["q": query])
             shops = r.shops ?? []; products = r.products ?? []
             if !shops.isEmpty || !products.isEmpty { SearchHistoryStore.add(query); history = SearchHistoryStore.load() }
+            Track.search(query)
             await loadPhotoMap()                 // на случай, если ещё не загрузили
         } catch { shops = []; products = [] }
         loading = false

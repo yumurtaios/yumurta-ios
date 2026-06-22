@@ -35,15 +35,17 @@ struct ShopView: View {
                 ScrollView {
                     RemoteImage(path: bannerPath).frame(height: 170).frame(maxWidth: .infinity).clipped()
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 12) {
+                        HStack(alignment: .center, spacing: 14) {
                             if let lp = logoPath {
                                 RemoteImage(path: lp)
-                                    .frame(width: 60, height: 60)
+                                    .frame(width: 66, height: 66)
                                     .background(Color.white)
-                                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.gray.opacity(0.25), lineWidth: 1))
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.black.opacity(0.08), lineWidth: 1))
+                                    .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
                             }
-                            Text(detail?.name ?? shop.name ?? "—").font(.title2).bold()
+                            Text(detail?.name ?? shop.name ?? "—").font(.title2).bold().lineLimit(2)
+                            Spacer(minLength: 0)
                         }
                         if let d = detail?.description, !d.isEmpty { Text(d).font(.subheadline).foregroundColor(.secondary) }
                         HStack(spacing: 14) {
@@ -220,6 +222,7 @@ struct ShopView: View {
             async let d: ShopDetail = API.shared.get("api/v1/shops/\(slug)")
             async let p: [Product] = API.shared.list("api/v1/shops/\(slug)/products")
             detail = try await d; products = try await p
+            Track.viewShop(id: shop.id, name: detail?.name)
         } catch { self.error = error.localizedDescription }
         loading = false
         // Избранное и услуги догружаем в фоне, не задерживая показ экрана
