@@ -1,5 +1,10 @@
 import SwiftUI
 
+private enum HomeRoute {
+    case shop(Shop)
+    case product(ProductRoute)
+}
+
 struct HomeView: View {
     @EnvironmentObject var session: Session
     @State private var cities: [City] = []
@@ -8,10 +13,9 @@ struct HomeView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var showCityPicker = false
-    @State private var pushedShop: Shop?
+    @State private var route: HomeRoute?
     @State private var typeFilter = "all"
     @State private var popular: [CatalogItem] = []
-    @State private var pushedProduct: ProductRoute?
     @State private var sortBy = "default"
     @State private var openOnly = false
     @State private var recentOrders: [Order] = []
@@ -59,7 +63,7 @@ struct HomeView: View {
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         HStack(spacing: 12) {
                                             ForEach(popular, id: \.uid) { it in
-                                                Button { pushedProduct = ProductRoute(id: it.id, shopId: nil, shopName: it.shopName) } label: {
+                                                Button { route = .product(ProductRoute(id: it.id, shopId: nil, shopName: it.shopName)) } label: {
                                                     VStack(alignment: .leading, spacing: 4) {
                                                         RemoteImage(path: it.photo).frame(width: 140, height: 110).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
                                                         Text(it.name ?? "—").font(.caption).foregroundColor(Brand.text).lineLimit(2).frame(width: 140, alignment: .leading)
@@ -92,7 +96,7 @@ struct HomeView: View {
                             }
                             LazyVStack(spacing: 14) {
                                 ForEach(displayedShops) { shop in
-                                    Button { pushedShop = shop } label: { ShopCard(shop: shop) }
+                                    Button { route = .shop(shop) } label: { ShopCard(shop: shop) }
                                         .buttonStyle(.plain)
                                 }
                             }.padding()
@@ -103,13 +107,15 @@ struct HomeView: View {
             }
             .background(Brand.bg.ignoresSafeArea())
             .navigationDestination(isPresented: Binding(
-                get: { pushedShop != nil },
-                set: { if !$0 { pushedShop = nil } }
-            )) { if let s = pushedShop { ShopView(shop: s) } }
-            .navigationDestination(isPresented: Binding(
-                get: { pushedProduct != nil },
-                set: { if !$0 { pushedProduct = nil } }
-            )) { if let r = pushedProduct { ProductView(route: r) } }
+                get: { route != nil },
+                set: { if !$0 { route = nil } }
+            )) {
+                switch route {
+                case .shop(let s): ShopView(shop: s)
+                case .product(let r): ProductView(route: r)
+                case .none: EmptyView()
+                }
+            }
             .navigationTitle("Yumurta")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
