@@ -39,6 +39,7 @@ struct OrderDetailView: View {
                         if let d = o.deliveryPrice, d > 0 { HStack { Text("Доставка"); Spacer(); Text(Money.rub(d)).foregroundColor(.secondary) } }
                         if let f = o.serviceFee, f > 0 { HStack { Text("Сервисный сбор"); Spacer(); Text(Money.rub(f)).foregroundColor(.secondary) } }
                         if let t = o.tip, t > 0 { HStack { Text("Чаевые курьеру"); Spacer(); Text(Money.rub(t)).foregroundColor(.secondary) } }
+                        if let d = o.discount, d > 0 { HStack { Text(o.promoCode.map { "Скидка (\($0))" } ?? "Скидка по промокоду"); Spacer(); Text("−" + Money.rub(d)).foregroundColor(.green) } }
                         HStack { Text("Итого").bold(); Spacer(); Text(Money.rub(o.total)).bold() }
                     }
                     Section {
