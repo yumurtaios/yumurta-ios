@@ -83,6 +83,7 @@ struct OrderDetail: Codable, Identifiable {
     let deliveryType: String?; let paymentType: String?; let address: String?
     let createdAt: String?; let shopName: String?; let items: [OrderItem]?
     @LenientDouble var subtotal: Double?; @LenientDouble var deliveryPrice: Double?; @LenientDouble var serviceFee: Double?
+    @LenientDouble var tip: Double?
 }
 struct TrackData: Codable {
     let status: String?; @LenientDouble var courierLat: Double?; @LenientDouble var courierLng: Double?
