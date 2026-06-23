@@ -4,9 +4,13 @@ private struct OrderItemBody: Encodable { let productId: Int; let qty: Int; let 
     enum CodingKeys: String, CodingKey { case productId = "product_id", qty, modifiers } }
 private struct OrderBody: Encodable {
     let shopId: Int; let items: [OrderItemBody]; let deliveryType: String
-    let paymentType: String; let address: String?; let comment: String?; let tip: Double?; let promoCode: String?
+    let paymentType: String; let address: String?; let comment: String?
+    let deliveryPrice: Double?; let tableNumber: String?
+    let tip: Double?; let promoCode: String?
     enum CodingKeys: String, CodingKey {
-        case shopId = "shop_id", items, deliveryType = "delivery_type", paymentType = "payment_type", address, comment, tip, promoCode = "promo_code"
+        case shopId = "shop_id", items, deliveryType = "delivery_type", paymentType = "payment_type",
+             address, comment, deliveryPrice = "delivery_price", tableNumber = "table_number",
+             tip, promoCode = "promo_code"
     }
 }
 
@@ -32,7 +36,19 @@ struct CheckoutView: View {
     @State private var promoDiscount: Double = 0
     @State private var promoError: String?
     @State private var checkingPromo = false
-    private var payTotal: Double { max(0, cart.total + fee + tip - promoDiscount) }
+    @State private var selectedZone: DeliveryZone?
+    @State private var tableNumber = ""
+
+    /// Стоимость доставки: 0 для самовывоза/в зале и когда у заведения нет зон.
+    /// Иначе цена выбранной зоны с учётом порога бесплатной доставки (free_from).
+    private var deliveryCost: Double {
+        guard delivery == "delivery", let zones = shop?.deliveryZones, !zones.isEmpty else { return 0 }
+        guard let z = selectedZone ?? zones.first else { return 0 }
+        if let free = z.freeFrom, free > 0, cart.total >= free { return 0 }
+        return z.deliveryPrice ?? 0
+    }
+    private var hasZones: Bool { !(shop?.deliveryZones?.isEmpty ?? true) }
+    private var payTotal: Double { max(0, cart.total + deliveryCost + fee + tip - promoDiscount) }
 
     var body: some View {
         NavigationStack {
@@ -47,8 +63,14 @@ struct CheckoutView: View {
                 Form {
                     Section("Способ получения") {
                         Picker("", selection: $delivery) {
-                            Text("Доставка").tag("delivery"); Text("Самовывоз").tag("pickup")
+                            Text("Доставка").tag("delivery"); Text("Самовывоз").tag("pickup"); Text("В зале").tag("dine_in")
                         }.pickerStyle(.segmented)
+                    }
+                    if delivery == "dine_in" {
+                        Section("Стол") {
+                            TextField("Номер стола", text: $tableNumber)
+                                .keyboardType(.numbersAndPunctuation)
+                        }
                     }
                     if delivery == "delivery" {
                         Section("Адрес") {
@@ -62,6 +84,30 @@ struct CheckoutView: View {
                             }
                             TextField("Новый адрес", text: $manualAddress, axis: .vertical)
                         }
+                        if let zones = shop?.deliveryZones, !zones.isEmpty {
+                            Section("Зона доставки") {
+                                if zones.count > 1 {
+                                    Picker("Зона", selection: $selectedZone) {
+                                        ForEach(zones) { z in Text(z.name ?? "Зона").tag(Optional(z)) }
+                                    }
+                                } else if let only = zones.first {
+                                    HStack { Text("Зона"); Spacer(); Text(only.name ?? "—").foregroundColor(.secondary) }
+                                }
+                                if let z = selectedZone ?? zones.first {
+                                    if let mn = z.minOrder, mn > 0, cart.total < mn {
+                                        Text("Минимальный заказ для доставки: \(Money.rub(mn))")
+                                            .font(.caption).foregroundColor(Brand.red)
+                                    } else if let free = z.freeFrom, free > 0, cart.total < free {
+                                        Text("Бесплатная доставка от \(Money.rub(free))")
+                                            .font(.caption).foregroundColor(.secondary)
+                                    }
+                                    if let tmin = z.deliveryTimeMin, let tmax = z.deliveryTimeMax, tmax > 0 {
+                                        Text("Время доставки ~\(tmin)–\(tmax) мин")
+                                            .font(.caption).foregroundColor(.secondary)
+                                    }
+                                }
+                            }
+                        }
                     }
                     Section("Оплата") {
                         Picker("", selection: $payment) {
@@ -69,7 +115,7 @@ struct CheckoutView: View {
                         }.pickerStyle(.segmented)
                     }
                     Section("Время") {
-                        Toggle("Доставка ко времени", isOn: $scheduledOn)
+                        Toggle("Ко времени", isOn: $scheduledOn)
                         if scheduledOn {
                             DatePicker("Время", selection: $scheduledTime, displayedComponents: .hourAndMinute)
                         }
@@ -111,6 +157,9 @@ struct CheckoutView: View {
                     }
                     Section("Итого") {
                         HStack { Text("Товары"); Spacer(); Text(Money.rub(cart.total)).foregroundColor(.secondary) }
+                        if delivery == "delivery", hasZones {
+                            HStack { Text("Доставка"); Spacer(); Text(deliveryCost == 0 ? "Бесплатно" : Money.rub(deliveryCost)).foregroundColor(.secondary) }
+                        }
                         if fee > 0 { HStack { Text("Сервисный сбор"); Spacer(); Text(Money.rub(fee)).foregroundColor(.secondary) } }
                         if tip > 0 { HStack { Text("Чаевые курьеру"); Spacer(); Text(Money.rub(tip)).foregroundColor(.secondary) } }
                         if promoDiscount > 0 { HStack { Text("Скидка по промокоду"); Spacer(); Text("−" + Money.rub(promoDiscount)).foregroundColor(.green) } }
@@ -130,7 +179,10 @@ struct CheckoutView: View {
                 .task {
                     Track.beginCheckout(value: payTotal)
                     await loadAddresses()
-                    if let slug = cart.shopSlug { shop = try? await API.shared.get("api/v1/shops/\(slug)") }
+                    if let slug = cart.shopSlug {
+                        shop = try? await API.shared.get("api/v1/shops/\(slug)")
+                        if selectedZone == nil { selectedZone = shop?.deliveryZones?.first }
+                    }
                 }
             }
         }
@@ -169,6 +221,8 @@ struct CheckoutView: View {
 
     private func place() {
         guard let shopId = cart.shopId else { error = "Корзина пуста"; return }
+        let table = tableNumber.trimmingCharacters(in: .whitespaces)
+        if delivery == "dine_in" && table.isEmpty { error = "Укажите номер стола"; return }
         placing = true; error = nil
         let items = cart.lines.map { OrderItemBody(productId: $0.productId, qty: $0.qty, modifiers: $0.modifierIds.isEmpty ? nil : $0.modifierIds) }
         var fullComment = comment
@@ -180,6 +234,8 @@ struct CheckoutView: View {
         let body = OrderBody(shopId: shopId, items: items, deliveryType: delivery, paymentType: payment,
                              address: delivery == "delivery" ? manualAddress : nil,
                              comment: fullComment.isEmpty ? nil : fullComment,
+                             deliveryPrice: delivery == "delivery" ? deliveryCost : nil,
+                             tableNumber: delivery == "dine_in" ? table : nil,
                              tip: (delivery == "delivery" && tip > 0) ? tip : nil,
                              promoCode: promoApplied)
         Task {

@@ -33,7 +33,18 @@ struct ShopDetail: Codable, Identifiable {
     let description: String?; let address: String?; let phone: String?; @LenientDouble var rating: Double?
     @LenientDouble var lat: Double?; @LenientDouble var lng: Double?; let hours: [ShopHour]?
     @LenientDouble var deliveryFee: Double?; @LenientDouble var minOrder: Double?; let deliveryTime: String?; let categories: [Category]?
+    let deliveryZones: [DeliveryZone]?
     @LenientDouble var serviceFeePercent: Double?; let serviceFeePayer: String?; let serviceFeeType: String?; @LenientDouble var serviceFeeFixed: Double?
+}
+/// Зона доставки заведения. Сервер отдаёт массив `delivery_zones` в карточке магазина.
+struct DeliveryZone: Codable, Identifiable, Hashable {
+    var id: String { name ?? "—" }
+    let name: String?
+    @LenientDouble var deliveryPrice: Double?
+    @LenientDouble var minOrder: Double?
+    @LenientDouble var freeFrom: Double?
+    @LenientInt var deliveryTimeMin: Int?
+    @LenientInt var deliveryTimeMax: Int?
 }
 struct ShopHour: Codable, Hashable, Identifiable {
     var id: Int { dayOfWeek ?? 0 }
