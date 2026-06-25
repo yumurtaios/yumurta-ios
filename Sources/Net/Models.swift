@@ -53,6 +53,7 @@ struct ShopHour: Codable, Hashable, Identifiable {
 struct Product: Codable, Identifiable, Hashable {
     let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
     let description: String?; let photo: String?; @LenientInt var categoryId: Int?; let hasMods: Bool?; @LenientInt var shopId: Int?
+    let unit: String?
 }
 struct ComboItem: Codable {
     let name: String?; @LenientInt var qty: Int?; @LenientDouble var price: Double?; let photo: String?
@@ -61,6 +62,7 @@ struct ProductDetail: Codable, Identifiable {
     let id: Int; let name: String?; @LenientDouble var price: Double?; @LenientDouble var oldPrice: Double?
     let description: String?; let photos: [MediaPhoto]?; let modifierGroups: [ModifierGroup]?; @LenientInt var shopId: Int?; let shopName: String?; let shopSlug: String?
     let comboItems: [ComboItem]?
+    let unit: String?; @LenientInt var qtyFractional: Int?; @LenientDouble var qtyStep: Double?; let qtyPresets: String?
 }
 struct ModifierGroup: Codable, Identifiable {
     let id: Int; let name: String?; let type: String?; @LenientBool var isRequired: Bool?
@@ -86,8 +88,9 @@ struct Order: Codable, Identifiable {
     let createdAt: String?; let shopName: String?; let shopLogo: String?
 }
 struct OrderItem: Codable, Identifiable {
-    var id: Int { (productId ?? 0) &* 100000 &+ (qty ?? 0) }
-    @LenientInt var productId: Int?; let name: String?; @LenientInt var qty: Int?; @LenientDouble var price: Double?
+    var id: Int { (productId ?? 0) &* 100000 &+ Int((qty ?? 0).rounded()) }
+    @LenientInt var productId: Int?; let name: String?; @LenientDouble var qty: Double?; @LenientDouble var price: Double?
+    let unit: String?
 }
 struct OrderDetail: Codable, Identifiable {
     let id: Int; @LenientInt var dailyNumber: Int?; let status: String?; @LenientDouble var total: Double?
@@ -183,7 +186,7 @@ struct ReorderData: Decodable {
     let items: [ReorderItem]?
 }
 struct ReorderItem: Decodable {
-    @LenientInt var productId: Int?; @LenientInt var qty: Int?; let name: String?; @LenientDouble var price: Double?; let photo: String?
+    @LenientInt var productId: Int?; @LenientDouble var qty: Double?; let name: String?; @LenientDouble var price: Double?; let photo: String?
 }
 struct PromoCheckBody: Encodable {
     let code: String; let subtotal: Double; let shopId: Int?

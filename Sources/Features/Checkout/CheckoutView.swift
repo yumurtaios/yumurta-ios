@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct OrderItemBody: Encodable { let productId: Int; let qty: Int; let modifiers: [Int]?
+private struct OrderItemBody: Encodable { let productId: Int; let qty: Double; let modifiers: [Int]?
     enum CodingKeys: String, CodingKey { case productId = "product_id", qty, modifiers } }
 private struct OrderBody: Encodable {
     let shopId: Int; let items: [OrderItemBody]; let deliveryType: String

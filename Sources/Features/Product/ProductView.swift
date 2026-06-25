@@ -15,6 +15,7 @@ struct ProductView: View {
     @State private var related: [Product] = []
     @State private var photoIndex = 0
     @State private var showGallery = false
+    @State private var qty: Double = 1
 
     var body: some View {
         Group {
@@ -117,18 +118,47 @@ struct ProductView: View {
 
     private func addBar(_ d: ProductDetail) -> some View {
         let extra = (d.modifierGroups ?? []).flatMap { $0.options ?? [] }.filter { selected.contains($0.id) }.reduce(0) { $0 + ($1.price ?? 0) }
-        return Button {
-            let opts = (d.modifierGroups ?? []).flatMap { $0.options ?? [] }
-            cart.add(product: d, modifierIds: Array(selected), options: opts,
-                     shopId: route.shopId ?? d.shopId ?? 0, shopName: route.shopName ?? d.shopName)
-            added = true
-            Haptics.success()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() }
-        } label: {
-            Text(added ? "Добавлено ✓" : "Добавить в корзину — \(Money.rub((d.price ?? 0) + extra))")
-                .bold().frame(maxWidth: .infinity).padding()
-                .background(added ? Brand.green : Brand.accent).foregroundColor(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+        let presets = (d.qtyPresets ?? "").split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }.filter { $0 > 0 }.sorted()
+        let weight = ["кг", "г", "kg", "g", "л", "l", "мл", "ml"].contains((d.unit ?? "").trimmingCharacters(in: .whitespaces).lowercased())
+        let isFrac = (d.qtyFractional ?? 0) == 1 || (d.qtyStep ?? 0) > 0 || !presets.isEmpty || weight
+        let stepv = presets.first ?? ((d.qtyStep ?? 0) > 0 ? (d.qtyStep ?? 0.1) : (isFrac ? 0.1 : 1))
+        let lineTotal = ((d.price ?? 0) + extra) * qty
+        return VStack(spacing: 10) {
+            if presets.count >= 2 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(presets, id: \.self) { v in
+                            let sel = abs(qty - v) < 0.0001
+                            Button { Haptics.selection(); qty = v } label: {
+                                Text(fmtQty(v, d.unit)).bold().padding(.horizontal, 16).padding(.vertical, 10)
+                                    .background(sel ? Brand.accent : Color(.tertiarySystemFill))
+                                    .foregroundColor(sel ? .white : .primary)
+                                    .clipShape(Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else if isFrac || stepv != 1 {
+                HStack(spacing: 16) {
+                    Button { let nq = ((qty - stepv) * 1000).rounded() / 1000; if nq >= stepv { qty = nq; Haptics.selection() } } label: { Image(systemName: "minus.circle.fill").font(.title2).foregroundColor(Brand.accent) }
+                    Text(fmtQty(qty, d.unit)).bold().frame(minWidth: 70)
+                    Button { qty = ((qty + stepv) * 1000).rounded() / 1000; Haptics.selection() } label: { Image(systemName: "plus.circle.fill").font(.title2).foregroundColor(Brand.accent) }
+                    Spacer()
+                }
+            }
+            Button {
+                let opts = (d.modifierGroups ?? []).flatMap { $0.options ?? [] }
+                cart.add(product: d, modifierIds: Array(selected), options: opts,
+                         shopId: route.shopId ?? d.shopId ?? 0, shopName: route.shopName ?? d.shopName, qty: qty)
+                added = true
+                Haptics.success()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { dismiss() }
+            } label: {
+                Text(added ? "Добавлено ✓" : "Добавить в корзину — \(Money.rub(lineTotal))")
+                    .bold().frame(maxWidth: .infinity).padding()
+                    .background(added ? Brand.green : Brand.accent).foregroundColor(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
         }.padding().background(.bar)
     }
 
@@ -149,6 +179,8 @@ struct ProductView: View {
         do {
             let d: ProductDetail = try await API.shared.get("api/v1/products/\(route.id)")
             detail = d
+            let ps0 = (d.qtyPresets ?? "").split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }.filter { $0 > 0 }.sorted()
+            qty = ps0.first ?? ((d.qtyStep ?? 0) > 0 ? (d.qtyStep ?? 1) : 1)
             Track.viewItem(id: d.id, name: d.name, price: d.price)
             RecentStore.add(RecentProduct(id: d.id, name: d.name ?? "", photo: d.photos?.first?.pathWebp,
                                           price: d.price, shopId: d.shopId, shopName: d.shopName))

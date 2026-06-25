@@ -27,11 +27,11 @@ struct OrderDetailView: View {
                                 NavigationLink {
                                     ProductView(route: ProductRoute(id: pid, shopId: nil, shopName: o.shopName))
                                 } label: {
-                                    HStack { Text("\(it.qty ?? 1)×").foregroundColor(Brand.accent).bold()
+                                    HStack { Text("\(fmtQty(it.qty ?? 1, it.unit))×").foregroundColor(Brand.accent).bold()
                                         Text(it.name ?? "—").foregroundColor(Brand.text); Spacer(); Text(Money.rub(it.price)).foregroundColor(.secondary) }
                                 }
                             } else {
-                                HStack { Text("\(it.qty ?? 1)×").foregroundColor(Brand.accent).bold()
+                                HStack { Text("\(fmtQty(it.qty ?? 1, it.unit))×").foregroundColor(Brand.accent).bold()
                                     Text(it.name ?? "—"); Spacer(); Text(Money.rub(it.price)).foregroundColor(.secondary) }
                             }
                         }

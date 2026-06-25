@@ -38,7 +38,7 @@ struct CartView: View {
                                     }.buttonStyle(.plain)
                                     HStack(spacing: 14) {
                                         Button { cart.dec(line.key) } label: { Image(systemName: "minus.circle.fill").font(.title3) }.accessibilityLabel("Уменьшить количество")
-                                        Text("\(line.qty)").bold().frame(minWidth: 22)
+                                        Text(fmtQty(line.qty, line.unit)).bold().frame(minWidth: 22)
                                         Button { cart.inc(line.key) } label: { Image(systemName: "plus.circle.fill").font(.title3) }.accessibilityLabel("Увеличить количество")
                                     }.buttonStyle(.plain).foregroundColor(Brand.accent)
                                 }
