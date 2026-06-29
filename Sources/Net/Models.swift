@@ -16,7 +16,7 @@ struct ListPayload<T: Decodable>: Decodable {
     enum CodingKeys: String, CodingKey { case items, hasMore }
 }
 
-struct City: Codable, Identifiable, Hashable { let id: Int; let name: String? }
+struct City: Codable, Identifiable, Hashable { let id: Int; let name: String?; let region: String? }
 struct Banner: Codable, Identifiable {
     let id: Int; let imageWebp: String?; let title: String?; let link: String?
     var image: String? { imageWebp }
@@ -112,7 +112,14 @@ struct BonusRow: Codable, Identifiable { @LenientInt var id: Int?; @LenientDoubl
     var stableId: Int { id ?? 0 } }
 struct AppNotification: Codable, Identifiable { let id: Int; let type: String?; let title: String?; let body: String?; @LenientInt var isRead: Int?; let createdAt: String?
     var read: Bool { (isRead ?? 0) > 0 } }
-struct OrderCreateResult: Codable { @LenientInt var id: Int?; @LenientInt var dailyNumber: Int? }
+struct OrderCreateResult: Codable {
+    @LenientInt var id: Int?; @LenientInt var dailyNumber: Int?
+    // Движок акций: применённые акции/подарки/баллы (аддитивно, optional).
+    var promotions: [AppliedPromo]? = nil
+    var gifts: [PromoGift]? = nil
+    var pointsSpent: Double? = nil
+    var pointsEarned: Double? = nil
+}
 
 // ---- Возвраты ----
 struct ReturnItem: Codable, Identifiable {
