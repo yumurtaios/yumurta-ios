@@ -7,11 +7,24 @@ private struct OrderBody: Encodable {
     let paymentType: String; let address: String?; let comment: String?
     let deliveryPrice: Double?; let tableNumber: String?
     let tip: Double?; let promoCode: String?; let spendPoints: Double?
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> a9fa6e0c760e43c7d1a5f06b8a4c285bb6b8b86b
     let lat: Double?; let lng: Double?
     enum CodingKeys: String, CodingKey {
         case shopId = "shop_id", items, deliveryType = "delivery_type", paymentType = "payment_type",
              address, comment, deliveryPrice = "delivery_price", tableNumber = "table_number",
              tip, promoCode = "promo_code", spendPoints = "spend_points", lat, lng
+<<<<<<< HEAD
+=======
+=======
+    enum CodingKeys: String, CodingKey {
+        case shopId = "shop_id", items, deliveryType = "delivery_type", paymentType = "payment_type",
+             address, comment, deliveryPrice = "delivery_price", tableNumber = "table_number",
+             tip, promoCode = "promo_code", spendPoints = "spend_points"
+>>>>>>> 3e51e532375730b042bafd071dea39dc6533f719
+>>>>>>> a9fa6e0c760e43c7d1a5f06b8a4c285bb6b8b86b
     }
 }
 
@@ -305,8 +318,17 @@ struct CheckoutView: View {
                              tableNumber: delivery == "dine_in" ? table : nil,
                              tip: (delivery == "delivery" && tip > 0) ? tip : nil,
                              promoCode: promoApplied,
+<<<<<<< HEAD
                              spendPoints: spendPoints > 0 ? spendPoints : nil,
                              lat: delivery == "delivery" ? addrLat : nil, lng: delivery == "delivery" ? addrLng : nil)
+=======
+<<<<<<< HEAD
+                             spendPoints: spendPoints > 0 ? spendPoints : nil,
+                             lat: delivery == "delivery" ? addrLat : nil, lng: delivery == "delivery" ? addrLng : nil)
+=======
+                             spendPoints: spendPoints > 0 ? spendPoints : nil)
+>>>>>>> 3e51e532375730b042bafd071dea39dc6533f719
+>>>>>>> a9fa6e0c760e43c7d1a5f06b8a4c285bb6b8b86b
         Task {
             do {
                 let r: OrderCreateResult = try await API.shared.post("api/v1/orders", body: body)
