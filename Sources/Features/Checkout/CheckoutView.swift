@@ -6,11 +6,12 @@ private struct OrderBody: Encodable {
     let shopId: Int; let items: [OrderItemBody]; let deliveryType: String
     let paymentType: String; let address: String?; let comment: String?
     let deliveryPrice: Double?; let tableNumber: String?
-    let tip: Double?; let promoCode: String?
+    let tip: Double?; let promoCode: String?; let spendPoints: Double?
+    let lat: Double?; let lng: Double?
     enum CodingKeys: String, CodingKey {
         case shopId = "shop_id", items, deliveryType = "delivery_type", paymentType = "payment_type",
              address, comment, deliveryPrice = "delivery_price", tableNumber = "table_number",
-             tip, promoCode = "promo_code"
+             tip, promoCode = "promo_code", spendPoints = "spend_points", lat, lng
     }
 }
 
@@ -37,18 +38,38 @@ struct CheckoutView: View {
     @State private var promoError: String?
     @State private var checkingPromo = false
     @State private var selectedZone: DeliveryZone?
+    @State private var quote: DeliveryQuote?
+    @State private var addrLat: Double?
+    @State private var addrLng: Double?
     @State private var tableNumber = ""
+    // Движок акций/баллов
+    @State private var promoPreview: PromoPreview?
+    @State private var spendPoints: Double = 0
 
     /// Стоимость доставки: 0 для самовывоза/в зале и когда у заведения нет зон.
     /// Иначе цена выбранной зоны с учётом порога бесплатной доставки (free_from).
     private var deliveryCost: Double {
-        guard delivery == "delivery", let zones = shop?.deliveryZones, !zones.isEmpty else { return 0 }
-        guard let z = selectedZone ?? zones.first else { return 0 }
+        guard delivery == "delivery" else { return 0 }
+        // Серверный расчёт по адресу — главный источник правды.
+        if let q = quote, q.available { return q.deliveryPrice ?? 0 }
+        // Фолбэк: прежняя логика по выбранной зоне.
+        guard let zones = shop?.deliveryZones, !zones.isEmpty, let z = selectedZone ?? zones.first else { return 0 }
         if let free = z.freeFrom, free > 0, cart.total >= free { return 0 }
         return z.deliveryPrice ?? 0
     }
+
+    // Серверный расчёт доставки по координатам адреса.
+    private func quoteDelivery() async {
+        guard delivery == "delivery", let la = addrLat, let lo = addrLng, let sid = shop?.id else { return }
+        struct Q: Encodable { let shop_id: Int; let lat: Double; let lng: Double; let subtotal: Double }
+        quote = try? await API.shared.post("api/v1/delivery/quote", body: Q(shop_id: sid, lat: la, lng: lo, subtotal: cart.total))
+    }
     private var hasZones: Bool { !(shop?.deliveryZones?.isEmpty ?? true) }
-    private var payTotal: Double { max(0, cart.total + deliveryCost + fee + tip - promoDiscount) }
+    private var promoEngineDiscount: Double { promoPreview?.discount ?? 0 }
+    private var pointsSpent: Double { promoPreview?.pointsSpent ?? 0 }
+    private var freeDeliveryByPromo: Bool { promoPreview?.freeDelivery ?? false }
+    private var effectiveDelivery: Double { freeDeliveryByPromo ? 0 : deliveryCost }
+    private var payTotal: Double { max(0, cart.total + effectiveDelivery + fee + tip - promoDiscount - promoEngineDiscount - pointsSpent) }
 
     var body: some View {
         NavigationStack {
@@ -77,6 +98,8 @@ struct CheckoutView: View {
                             ForEach(addresses) { a in
                                 Button {
                                     selectedAddress = a.id; manualAddress = a.display
+                                    addrLat = a.lat; addrLng = a.lng
+                                    Task { await quoteDelivery() }
                                 } label: {
                                     HStack { Text(a.display.isEmpty ? "Адрес" : a.display).foregroundColor(Brand.text); Spacer()
                                         if selectedAddress == a.id { Image(systemName: "checkmark").foregroundColor(Brand.accent) } }
@@ -163,7 +186,36 @@ struct CheckoutView: View {
                         if fee > 0 { HStack { Text("Сервисный сбор"); Spacer(); Text(Money.rub(fee)).foregroundColor(.secondary) } }
                         if tip > 0 { HStack { Text("Чаевые курьеру"); Spacer(); Text(Money.rub(tip)).foregroundColor(.secondary) } }
                         if promoDiscount > 0 { HStack { Text("Скидка по промокоду"); Spacer(); Text("−" + Money.rub(promoDiscount)).foregroundColor(.green) } }
+                        if let pp = promoPreview {
+                            ForEach(pp.applied ?? []) { a in
+                                HStack {
+                                    Text("🎉 " + a.name)
+                                    Spacer()
+                                    if (a.discount ?? 0) > 0 { Text("−" + Money.rub(a.discount)).foregroundColor(.green) }
+                                    else if a.freeDelivery == true { Text("Бесплатная доставка").foregroundColor(.green) }
+                                    else if (a.points ?? 0) > 0 { Text("+\(Int(a.points ?? 0)) б.").foregroundColor(.green) }
+                                }
+                            }
+                            ForEach(pp.gifts ?? []) { g in
+                                HStack { Text("🎁 Подарок: " + (g.name ?? "")); Spacer(); Text("×\(Int(g.qty ?? 1))").foregroundColor(.green) }
+                            }
+                            if pointsSpent > 0 { HStack { Text("Списано баллов"); Spacer(); Text("−" + Money.rub(pointsSpent)).foregroundColor(.green) } }
+                        }
                         HStack { Text("К оплате").bold(); Spacer(); Text(Money.rub(payTotal)).bold() }
+                        if let earned = promoPreview?.pointsEarned, earned > 0 {
+                            Text("Будет начислено баллов: +\(Int(earned))").foregroundColor(.green).font(.caption)
+                        }
+                        if let maxSpend = promoPreview?.pointsSpendMax, maxSpend > 0 {
+                            HStack {
+                                Text("Списать баллы (до \(Int(maxSpend)))")
+                                Spacer()
+                                TextField("0", value: $spendPoints, format: .number)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .frame(width: 80)
+                                    .onChange(of: spendPoints) { _ in refreshPromo() }
+                            }
+                        }
                     }
                     if let e = error { Text(e).foregroundColor(Brand.red).font(.footnote) }
                     Section {
@@ -183,7 +235,9 @@ struct CheckoutView: View {
                         shop = try? await API.shared.get("api/v1/shops/\(slug)")
                         if selectedZone == nil { selectedZone = shop?.deliveryZones?.first }
                     }
+                    refreshPromo()
                 }
+                .onChange(of: delivery) { _ in refreshPromo() }
             }
         }
     }
@@ -194,6 +248,18 @@ struct CheckoutView: View {
                 selectedAddress = def.id; manualAddress = def.display
             }
         } catch {}
+    }
+
+    /// Запросить применение акций/баллов у сервера (единый источник правды).
+    private func refreshPromo() {
+        guard let shopId = cart.shopId, !cart.lines.isEmpty else { return }
+        let items = cart.lines.map { PromoCartItem(productId: $0.productId, qty: $0.qty, modifiers: $0.modifierIds) }
+        let req = PromoPreviewRequest(shopId: shopId, items: items, deliveryType: delivery,
+                                      deliveryPrice: deliveryCost, promoCode: promoApplied, spendPoints: spendPoints)
+        Task {
+            let pp: PromoPreview? = try? await API.shared.post("api/v1/cart/promo-preview", body: req)
+            await MainActor.run { promoPreview = pp }
+        }
     }
 
     private func checkPromo() {
@@ -207,6 +273,7 @@ struct CheckoutView: View {
                     promoDiscount = r.discount ?? 0
                     promoApplied = code
                     checkingPromo = false
+                    refreshPromo()
                     if promoDiscount > 0 { Haptics.success() } else { promoError = "Скидка не применима к этому заказу" }
                 }
             } catch {
@@ -237,7 +304,9 @@ struct CheckoutView: View {
                              deliveryPrice: delivery == "delivery" ? deliveryCost : nil,
                              tableNumber: delivery == "dine_in" ? table : nil,
                              tip: (delivery == "delivery" && tip > 0) ? tip : nil,
-                             promoCode: promoApplied)
+                             promoCode: promoApplied,
+                             spendPoints: spendPoints > 0 ? spendPoints : nil,
+                             lat: delivery == "delivery" ? addrLat : nil, lng: delivery == "delivery" ? addrLng : nil)
         Task {
             do {
                 let r: OrderCreateResult = try await API.shared.post("api/v1/orders", body: body)
