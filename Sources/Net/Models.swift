@@ -16,7 +16,7 @@ struct ListPayload<T: Decodable>: Decodable {
     enum CodingKeys: String, CodingKey { case items, hasMore }
 }
 
-struct City: Codable, Identifiable, Hashable { let id: Int; let name: String? }
+struct City: Codable, Identifiable, Hashable { let id: Int; let name: String?; let region: String? }
 struct Banner: Codable, Identifiable {
     let id: Int; let imageWebp: String?; let title: String?; let link: String?
     var image: String? { imageWebp }
@@ -45,6 +45,35 @@ struct DeliveryZone: Codable, Identifiable, Hashable {
     @LenientDouble var freeFrom: Double?
     @LenientInt var deliveryTimeMin: Int?
     @LenientInt var deliveryTimeMax: Int?
+}
+
+// Серверный расчёт доставки по адресу (POST /api/v1/delivery/quote).
+// ВАЖНО: API-декодер использует .convertFromSnakeCase, поэтому НЕ задаём явные
+// CodingKeys (иначе двойная конвертация: delivery_price → deliveryPrice не находит ключ
+// "delivery_price", и поля молча становятся nil — доставка показывалась «бесплатно»).
+// Имена свойств в camelCase автоматически маппятся на snake_case сервера.
+struct DeliveryQuote: Codable {
+    let available: Bool
+    let zone: String?
+    @LenientDouble var deliveryPrice: Double?
+    @LenientDouble var minOrder: Double?
+    let belowMin: Bool?
+    @LenientDouble var freeFrom: Double?
+    let freeApplies: Bool?
+    @LenientInt var timeMin: Int?
+    @LenientInt var timeMax: Int?
+    let reason: String?
+}
+
+// Подсказка адреса с сервера (GET /api/address/suggest?q=…) — прокси Dadata, токен на сервере.
+struct AddrSuggest: Codable, Identifiable {
+    let value: String?
+    let city: String?
+    let street: String?
+    let house: String?
+    @LenientDouble var lat: Double?
+    @LenientDouble var lng: Double?
+    var id: String { value ?? "" }
 }
 struct ShopHour: Codable, Hashable, Identifiable {
     var id: Int { dayOfWeek ?? 0 }
@@ -98,6 +127,8 @@ struct OrderDetail: Codable, Identifiable {
     let createdAt: String?; let shopName: String?; let items: [OrderItem]?
     @LenientDouble var subtotal: Double?; @LenientDouble var deliveryPrice: Double?; @LenientDouble var serviceFee: Double?
     @LenientDouble var tip: Double?; @LenientDouble var discount: Double?; let promoCode: String?
+    // Баллы по заказу (points_spent / points_earned маппятся через .convertFromSnakeCase).
+    @LenientDouble var pointsSpent: Double?; @LenientDouble var pointsEarned: Double?
 }
 struct TrackData: Codable {
     let status: String?; @LenientDouble var courierLat: Double?; @LenientDouble var courierLng: Double?
@@ -112,7 +143,14 @@ struct BonusRow: Codable, Identifiable { @LenientInt var id: Int?; @LenientDoubl
     var stableId: Int { id ?? 0 } }
 struct AppNotification: Codable, Identifiable { let id: Int; let type: String?; let title: String?; let body: String?; @LenientInt var isRead: Int?; let createdAt: String?
     var read: Bool { (isRead ?? 0) > 0 } }
-struct OrderCreateResult: Codable { @LenientInt var id: Int?; @LenientInt var dailyNumber: Int? }
+struct OrderCreateResult: Codable {
+    @LenientInt var id: Int?; @LenientInt var dailyNumber: Int?
+    // Движок акций: применённые акции/подарки/баллы (аддитивно, optional).
+    var promotions: [AppliedPromo]? = nil
+    var gifts: [PromoGift]? = nil
+    var pointsSpent: Double? = nil
+    var pointsEarned: Double? = nil
+}
 
 // ---- Возвраты ----
 struct ReturnItem: Codable, Identifiable {
@@ -198,5 +236,7 @@ struct ComplaintBody: Encodable { let targetType: String; let targetId: Int; let
 struct PushBody: Encodable { let token: String; let platform: String }
 struct AddressBody: Encodable {
     let label: String?; let city: String?; let street: String?; let house: String?
-    let apartment: String?; let entrance: String?; let floor: String?; let lat: Double?; let lng: Double?
+    let apartment: String?; let entrance: String?; let floor: String?
+    var intercom: String? = nil
+    let lat: Double?; let lng: Double?
 }
