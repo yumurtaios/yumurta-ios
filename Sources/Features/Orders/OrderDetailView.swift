@@ -40,9 +40,7 @@ struct OrderDetailView: View {
                         if let f = o.serviceFee, f > 0 { HStack { Text("Сервисный сбор"); Spacer(); Text(Money.rub(f)).foregroundColor(.secondary) } }
                         if let t = o.tip, t > 0 { HStack { Text("Чаевые курьеру"); Spacer(); Text(Money.rub(t)).foregroundColor(.secondary) } }
                         if let d = o.discount, d > 0 { HStack { Text(o.promoCode.map { "Скидка (\($0))" } ?? "Скидка по промокоду"); Spacer(); Text("−" + Money.rub(d)).foregroundColor(.green) } }
-                        if let ps = o.pointsSpent, ps > 0 { HStack { Text("Оплачено баллами"); Spacer(); Text("−" + Money.rub(ps)).foregroundColor(.green) } }
                         HStack { Text("Итого").bold(); Spacer(); Text(Money.rub(o.total)).bold() }
-                        if let pe = o.pointsEarned, pe > 0 { HStack { Text("Начислено баллов"); Spacer(); Text("+\(Int(pe))").foregroundColor(.green) }.font(.caption) }
                     }
                     Section {
                         Button { showTrack = true } label: { Label("Отследить заказ", systemImage: "map") }

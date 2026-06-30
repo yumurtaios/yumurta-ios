@@ -13,7 +13,6 @@ struct HomeView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var showCityPicker = false
-    @State private var citySearch = ""
     @State private var route: HomeRoute?
     @State private var typeFilter = "all"
     @State private var popular: [CatalogItem] = []
@@ -221,42 +220,17 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
-    // Крупные города сверху (порядок задаёт сервер), фильтр по названию и региону.
-    private var filteredCities: [City] {
-        let q = citySearch.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !q.isEmpty else { return cities }
-        return cities
-            .filter { ($0.name ?? "").lowercased().contains(q) || ($0.region ?? "").lowercased().contains(q) }
-            .sorted { ($0.name ?? "").lowercased().hasPrefix(q) && !(($1.name ?? "").lowercased().hasPrefix(q)) }
-    }
-
     private var cityPicker: some View {
         NavigationStack {
-            List(filteredCities) { c in
+            List(cities) { c in
                 Button {
                     session.cityId = c.id; session.cityName = c.name; showCityPicker = false
                     Task { await loadShops() }
                 } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "mappin.and.ellipse")
-                            .foregroundColor(session.cityId == c.id ? Brand.accent : .secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(c.name ?? "—").foregroundColor(.primary)
-                            if let r = c.region, !r.isEmpty {
-                                Text(r).font(.caption).foregroundColor(.secondary)
-                            }
-                        }
-                        Spacer()
-                        if session.cityId == c.id {
-                            Image(systemName: "checkmark").foregroundColor(Brand.accent)
-                        }
-                    }
+                    HStack { Text(c.name ?? "—"); Spacer()
+                        if session.cityId == c.id { Image(systemName: "checkmark").foregroundColor(Brand.accent) } }
                 }
-            }
-            .listStyle(.plain)
-            .navigationTitle("Выберите город")
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $citySearch, placement: .navigationBarDrawer(displayMode: .always), prompt: "Поиск города")
+            }.navigationTitle("Выберите город")
         }
     }
 
