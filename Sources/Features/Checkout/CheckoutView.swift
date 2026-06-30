@@ -175,11 +175,15 @@ struct CheckoutView: View {
                             Text((q.deliveryPrice ?? 0) <= 0 ? "Бесплатно" : Money.rub(q.deliveryPrice)).foregroundColor(.secondary)
                         }
                         if let free = q.freeFrom, free > 0, cart.total < free {
+<<<<<<< HEAD
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Добавьте на \(Money.rub(free - cart.total)) до бесплатной доставки")
                                     .font(.caption).foregroundColor(.secondary)
                                 ProgressView(value: min(cart.total / free, 1.0))
                             }
+=======
+                            Text("Бесплатная доставка от \(Money.rub(free))").font(.caption).foregroundColor(.secondary)
+>>>>>>> f9a759df7545318abd3ecf29a1b1480b0a38e8e7
                         }
                         if q.belowMin == true {
                             Text("Минимальная сумма заказа для доставки: \(Money.rub(q.minOrder))").font(.caption).foregroundColor(Brand.red)
