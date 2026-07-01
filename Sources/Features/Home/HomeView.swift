@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var showCityPicker = false
+    @State private var citySearch = ""
     @State private var route: HomeRoute?
     @State private var typeFilter = "all"
     @State private var popular: [CatalogItem] = []
@@ -21,6 +22,10 @@ struct HomeView: View {
     @State private var recentOrders: [Order] = []
     @State private var showStories = false
     @State private var storyIndex = 0
+    // Орг-типы: сетка категорий для «Магазины»/«Услуги».
+    @State private var cats: [OrgCategory] = []
+    @State private var selectedCat: Int? = nil
+    @State private var selectedCatName: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -94,12 +99,26 @@ struct HomeView: View {
                                     StoriesView(stories: banners, index: storyIndex)
                                 }
                             }
-                            LazyVStack(spacing: 14) {
-                                ForEach(displayedShops) { shop in
-                                    Button { route = .shop(shop) } label: { ShopCard(shop: shop) }
-                                        .buttonStyle(.plain)
+                            if showGrid {
+                                categoryGrid
+                            } else {
+                                if let name = selectedCatName {
+                                    Button { backToCats() } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "chevron.left").font(.caption).bold()
+                                            Text(name).font(.subheadline).bold()
+                                        }.foregroundColor(Brand.accent)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal).padding(.top, 8)
                                 }
-                            }.padding()
+                                LazyVStack(spacing: 14) {
+                                    ForEach(displayedShops) { shop in
+                                        Button { route = .shop(shop) } label: { ShopCard(shop: shop) }
+                                            .buttonStyle(.plain)
+                                    }
+                                }.padding()
+                            }
                         }
                         .refreshable { await load() }
                     }
@@ -131,6 +150,29 @@ struct HomeView: View {
             .sheet(isPresented: $showCityPicker) { cityPicker }
             .task { if loading { await load() } }
         }
+    }
+
+    // Показываем сетку категорий (магазины/услуги без выбранной категории).
+    private var showGrid: Bool {
+        (typeFilter == "store" || typeFilter == "service") && selectedCat == nil
+    }
+
+    // Сетка категорий: 3 карточки в ряд, иконка + название + счётчик.
+    private var categoryGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+            ForEach(cats) { c in
+                Button { openCat(c) } label: {
+                    VStack(spacing: 6) {
+                        Text(c.icon ?? "🏷️").font(.system(size: 30))
+                        Text(c.name ?? "—").font(.caption).bold().foregroundColor(Brand.text)
+                            .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                        if let n = c.count, n > 0 { Text("\(n)").font(.caption2).foregroundColor(.secondary) }
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 104)
+                    .padding(8).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14))
+                }.buttonStyle(.plain)
+            }
+        }.padding()
     }
 
     // Отфильтрованный и отсортированный список
@@ -194,8 +236,8 @@ struct HomeView: View {
         HStack(spacing: 8) {
             filterPill("Все", "all")
             filterPill("Рестораны", "restaurant")
-            filterPill("Магазины", "shop")
-            filterPill("Услуги", "storefront")
+            filterPill("Магазины", "store")
+            filterPill("Услуги", "service")
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -206,6 +248,7 @@ struct HomeView: View {
         Button {
             guard typeFilter != value else { return }
             typeFilter = value
+            selectedCat = nil; selectedCatName = nil; cats = []; shops = []
             Task { await loadShops() }
         } label: {
             Text(title)
@@ -220,17 +263,42 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
+    // Крупные города сверху (порядок задаёт сервер), фильтр по названию и региону.
+    private var filteredCities: [City] {
+        let q = citySearch.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return cities }
+        return cities
+            .filter { ($0.name ?? "").lowercased().contains(q) || ($0.region ?? "").lowercased().contains(q) }
+            .sorted { ($0.name ?? "").lowercased().hasPrefix(q) && !(($1.name ?? "").lowercased().hasPrefix(q)) }
+    }
+
     private var cityPicker: some View {
         NavigationStack {
-            List(cities) { c in
+            List(filteredCities) { c in
                 Button {
                     session.cityId = c.id; session.cityName = c.name; showCityPicker = false
                     Task { await loadShops() }
                 } label: {
-                    HStack { Text(c.name ?? "—"); Spacer()
-                        if session.cityId == c.id { Image(systemName: "checkmark").foregroundColor(Brand.accent) } }
+                    HStack(spacing: 12) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .foregroundColor(session.cityId == c.id ? Brand.accent : .secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.name ?? "—").foregroundColor(.primary)
+                            if let r = c.region, !r.isEmpty {
+                                Text(r).font(.caption).foregroundColor(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if session.cityId == c.id {
+                            Image(systemName: "checkmark").foregroundColor(Brand.accent)
+                        }
+                    }
                 }
-            }.navigationTitle("Выберите город")
+            }
+            .listStyle(.plain)
+            .navigationTitle("Выберите город")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $citySearch, placement: .navigationBarDrawer(displayMode: .always), prompt: "Поиск города")
         }
     }
 
@@ -253,10 +321,34 @@ struct HomeView: View {
     }
     private func loadShops() async {
         do {
-            var q: [String: String] = [:]; if let cid = session.cityId { q["city_id"] = String(cid) }
-            if typeFilter != "all" { q["type"] = typeFilter }
-            shops = try await API.shared.list("api/v1/shops", query: q)
+            if (typeFilter == "store" || typeFilter == "service") && selectedCat == nil {
+                // Режим сетки категорий: грузим только непустые категории с counts.
+                cats = try await API.shared.list("api/v1/org-categories/with-counts", query: ["type": typeFilter])
+                shops = []
+            } else if typeFilter == "store" || typeFilter == "service" {
+                // Категория выбрана — грузим организации этой категории.
+                var q: [String: String] = ["type": typeFilter]
+                if let cid = selectedCat { q["category_id"] = String(cid) }
+                if let city = session.cityId { q["city_id"] = String(city) }
+                shops = try await API.shared.list("api/v1/organizations", query: q)
+            } else if typeFilter == "restaurant" {
+                var q: [String: String] = ["type": "restaurant"]
+                if let city = session.cityId { q["city_id"] = String(city) }
+                shops = try await API.shared.list("api/v1/organizations", query: q)
+            } else {
+                var q: [String: String] = [:]; if let cid = session.cityId { q["city_id"] = String(cid) }
+                shops = try await API.shared.list("api/v1/shops", query: q)
+            }
         } catch { self.error = error.localizedDescription }
+    }
+
+    private func openCat(_ c: OrgCategory) {
+        selectedCat = c.id; selectedCatName = c.name
+        Task { await loadShops() }
+    }
+    private func backToCats() {
+        selectedCat = nil; selectedCatName = nil; shops = []
+        Task { await loadShops() }
     }
 }
 

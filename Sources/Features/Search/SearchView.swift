@@ -17,6 +17,36 @@ struct SearchView: View {
     @State private var recent: [RecentProduct] = RecentStore.load()
     @State private var history: [String] = SearchHistoryStore.load()
     @State private var searchTask: Task<Void, Never>?
+    @State private var priceMin = ""
+    @State private var priceMax = ""
+    @State private var ratingMin: Double? = nil
+    @State private var sortMode: String? = nil
+
+    // Клиентская фильтрация найденного набора (как на сайте и в Android).
+    private var filteredProducts: [Product] {
+        var x = products
+        if let lo = Double(priceMin) { x = x.filter { ($0.price ?? 0) >= lo } }
+        if let hi = Double(priceMax) { x = x.filter { ($0.price ?? 0) <= hi } }
+        switch sortMode {
+        case "price_asc":  x.sort { ($0.price ?? 0) < ($1.price ?? 0) }
+        case "price_desc": x.sort { ($0.price ?? 0) > ($1.price ?? 0) }
+        default: break
+        }
+        return x
+    }
+    private var filteredShops: [Shop] {
+        guard let rm = ratingMin else { return shops }
+        return shops.filter { ($0.rating ?? 0) >= rm }
+    }
+    @ViewBuilder private func filterChip(_ title: String, _ on: Bool, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Text(title).font(.caption)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(on ? Brand.accent : Brand.card)
+                .foregroundColor(on ? .white : Brand.text)
+                .clipShape(Capsule())
+        }.buttonStyle(.plain)
+    }
 
     var body: some View {
         NavigationStack {
@@ -48,16 +78,34 @@ struct SearchView: View {
                         }
                     }
                 }
-                if !shops.isEmpty {
+                if !shops.isEmpty || !products.isEmpty {
+                    Section {
+                        VStack(spacing: 8) {
+                            HStack {
+                                TextField("Цена от", text: $priceMin).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                                TextField("до", text: $priceMax).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    filterChip("4★+", ratingMin == 4) { ratingMin = ratingMin == 4 ? nil : 4 }
+                                    filterChip("4.5★+", ratingMin == 4.5) { ratingMin = ratingMin == 4.5 ? nil : 4.5 }
+                                    filterChip("Дешевле", sortMode == "price_asc") { sortMode = sortMode == "price_asc" ? nil : "price_asc" }
+                                    filterChip("Дороже", sortMode == "price_desc") { sortMode = sortMode == "price_desc" ? nil : "price_desc" }
+                                }
+                            }
+                        }
+                    }
+                }
+                if !filteredShops.isEmpty {
                     Section("Заведения") {
-                        ForEach(shops) { s in
+                        ForEach(filteredShops) { s in
                             NavigationLink(value: s) { Label(s.name ?? "—", systemImage: "storefront") }
                         }
                     }
                 }
-                if !products.isEmpty {
+                if !filteredProducts.isEmpty {
                     Section("Блюда") {
-                        ForEach(products) { p in
+                        ForEach(filteredProducts) { p in
                             NavigationLink(value: ProductRoute(id: p.id, shopId: p.shopId, shopName: nil)) {
                                 HStack {
                                     RemoteImage(path: p.photo ?? photos[p.id]).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 8))
@@ -69,6 +117,8 @@ struct SearchView: View {
                 }
                 if !loading && q.count >= 2 && shops.isEmpty && products.isEmpty {
                     Text("Ничего не найдено").foregroundColor(.secondary)
+                } else if !loading && (!shops.isEmpty || !products.isEmpty) && filteredShops.isEmpty && filteredProducts.isEmpty {
+                    Text("По фильтрам ничего не найдено").foregroundColor(.secondary)
                 }
             }
             .overlay { if loading { LoadingView() } }

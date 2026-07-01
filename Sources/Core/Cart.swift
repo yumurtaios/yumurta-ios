@@ -52,6 +52,7 @@ final class Cart: ObservableObject {
     var count: Int { lines.reduce(0) { $0 + ($1.qty < 1 ? 1 : Int($1.qty.rounded())) } }
     var total: Double { lines.reduce(0) { $0 + $1.unitPrice * $1.qty } }
     var isEmpty: Bool { lines.isEmpty }
+    private var snapshotTask: Task<Void, Never>?
 
     private init() { load() }
 
@@ -98,6 +99,19 @@ final class Cart: ObservableObject {
         UserDefaults.standard.set(shopId ?? 0, forKey: "cart_shop")
         UserDefaults.standard.set(shopName, forKey: "cart_shop_name")
         UserDefaults.standard.set(shopSlug, forKey: "cart_shop_slug")
+        syncSnapshot()
+    }
+
+    // Снимок корзины на сервер (для «брошенной корзины»). Дебаунс, только для залогиненных.
+    private func syncSnapshot() {
+        snapshotTask?.cancel()
+        let body = CartSnapshotBody(shopId: shopId, shopSlug: shopSlug, shopName: shopName, itemsCount: count, subtotal: total)
+        snapshotTask = Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if Task.isCancelled { return }
+            guard Session.shared.isLoggedIn else { return }
+            try? await API.shared.postVoid("api/v1/cart/snapshot", body: body)
+        }
     }
     private func load() {
         if let d = UserDefaults.standard.data(forKey: "cart_lines"), let l = try? JSONDecoder().decode([CartLine].self, from: d) { lines = l }
@@ -105,6 +119,15 @@ final class Cart: ObservableObject {
         shopName = UserDefaults.standard.string(forKey: "cart_shop_name")
         shopSlug = UserDefaults.standard.string(forKey: "cart_shop_slug")
     }
+}
+
+// Тело снимка корзины. Кодировщик API сам делает snake_case — CodingKeys не нужны.
+struct CartSnapshotBody: Encodable {
+    let shopId: Int?
+    let shopSlug: String?
+    let shopName: String?
+    let itemsCount: Int
+    let subtotal: Double
 }
 
 /// Расчёт сервисного сбора (как на сервере): берётся с клиента только при payer == "client".

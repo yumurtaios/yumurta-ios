@@ -129,24 +129,27 @@ struct FavoritesView: View {
 }
 
 struct BonusesView: View {
-    @State private var info: BonusInfo?
+    @State private var balance: Double = 0
+    @State private var history: [BonusTx] = []
     @State private var loading = true
     var body: some View {
         Group {
             if loading { LoadingView() }
             else {
                 List {
-                    Section { HStack { Text("Баланс").bold(); Spacer(); Text("\(Int(info?.balance ?? 0)) бонусов").foregroundColor(Brand.accent).bold() } }
-                    Section("История") {
-                        ForEach(info?.history ?? [], id: \.stableId) { row in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(row.reason ?? "—")
-                                    Text(DateFmt.short(row.createdAt)).font(.caption).foregroundColor(.secondary)
+                    Section { HStack { Text("Баланс").bold(); Spacer(); Text("\(Int(balance)) бонусов").foregroundColor(Brand.accent).bold() } }
+                    if !history.isEmpty {
+                        Section("История") {
+                            ForEach(history, id: \.stableId) { t in
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(bonusLabel(t.type) + (t.shop.map { " · \($0)" } ?? ""))
+                                        Text(DateFmt.short(t.createdAt)).font(.caption).foregroundColor(.secondary)
+                                    }
+                                    Spacer()
+                                    Text("\(t.type == "earn" ? "+" : "−")\(Int(t.amount ?? 0))")
+                                        .foregroundColor(t.type == "earn" ? Brand.green : Brand.red).bold()
                                 }
-                                Spacer()
-                                Text("\((row.amount ?? 0) > 0 ? "+" : "")\(Int(row.amount ?? 0))")
-                                    .foregroundColor((row.amount ?? 0) > 0 ? Brand.green : Brand.red).bold()
                             }
                         }
                     }
@@ -154,6 +157,14 @@ struct BonusesView: View {
             }
         }
         .navigationTitle("Бонусы").navigationBarTitleDisplayMode(.inline)
-        .task { info = try? await API.shared.get("api/v1/profile/bonuses"); loading = false }
+        .task {
+            let bals: [BonusShopBalance] = (try? await API.shared.list("api/v1/profile/bonuses")) ?? []
+            balance = bals.reduce(0) { $0 + ($1.balance ?? 0) }
+            history = (try? await API.shared.list("api/v1/profile/bonuses/history")) ?? []
+            loading = false
+        }
+    }
+    private func bonusLabel(_ t: String?) -> String {
+        switch t { case "earn": return "Начислено"; case "spend": return "Списано"; case "expire": return "Сгорело"; default: return t ?? "" }
     }
 }

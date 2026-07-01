@@ -36,6 +36,11 @@ struct ProductView: View {
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text(d.name ?? "—").font(.title2).bold()
+                        if d.isHalal == true {
+                            Text("Халяль").font(.caption2).bold().foregroundColor(.white)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Color(red: 0.07, green: 0.48, blue: 0.29)).clipShape(Capsule())
+                        }
                         Text(Money.rub(d.price)).font(.title3).bold().foregroundColor(Brand.accent)
                         if let desc = d.description, !desc.isEmpty { Text(desc).foregroundColor(.secondary) }
                         if let combo = d.comboItems, !combo.isEmpty {
