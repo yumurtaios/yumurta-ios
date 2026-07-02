@@ -119,6 +119,9 @@ final class API {
         do {
             let env = try decoder.decode(APIEnvelope<T>.self, from: data)
             if env.success == false { throw APIError.server(env.error?.message ?? "Ошибка сервера") }
+            // Ошибочный статус с телом {ok:false,error:"..."} (Response::error): success отсутствует,
+            // но текст есть — показываем его (иначе терялось «Минимальная сумма заказа…» → «Ошибка 422»).
+            if status >= 400, let msg = env.error?.message, !msg.isEmpty { throw APIError.server(msg) }
             guard let payload = env.data else { throw APIError.decoding }
             return payload
         } catch let e as APIError {

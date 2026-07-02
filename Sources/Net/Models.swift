@@ -2,7 +2,24 @@ import Foundation
 
 // Конверт ответа v1: {success, data, meta, error}
 struct APIEnvelope<T: Decodable>: Decodable { let success: Bool?; let data: T?; let error: APIErr? }
-struct APIErr: Decodable { let message: String? }
+
+// error приходит по-разному: строкой ("текст") — core/Response.php (Response::error),
+// ИЛИ объектом {message} — часть эндпоинтов. Толерантно принимаем обе формы,
+// иначе понятный текст (напр. «Минимальная сумма заказа…») терялся и показывалось «Ошибка 422».
+struct APIErr: Decodable {
+    let message: String?
+    init(message: String?) { self.message = message }
+    init(from decoder: Decoder) throws {
+        if let s = try? decoder.singleValueContainer().decode(String.self) {
+            self.message = s
+        } else if let c = try? decoder.container(keyedBy: CodingKeys.self) {
+            self.message = try? c.decode(String.self, forKey: .message)
+        } else {
+            self.message = nil
+        }
+    }
+    private enum CodingKeys: String, CodingKey { case message }
+}
 
 // Список: массив или {items:[...], has_more}
 struct ListPayload<T: Decodable>: Decodable {

@@ -36,6 +36,30 @@ func salary(_ from: Double?, _ to: Double?) -> String? {
     }
 }
 
+// Человекочитаемые подписи вакансии (паритет с Android).
+// Сервер: employment_type enum('full','part','project'), experience enum('none','1year','3years','5years').
+// Раньше показывали сырое значение ("none"/"full") — теперь переводим; неизвестное/пустое прячем.
+func employmentLabel(_ v: String?) -> String? {
+    switch v?.trimmingCharacters(in: .whitespaces).lowercased() {
+    case "full":    return "Полная занятость"
+    case "part":    return "Частичная занятость"
+    case "project": return "Проектная работа"
+    case nil, "", "none": return nil
+    default: return v
+    }
+}
+
+func experienceLabel(_ v: String?) -> String? {
+    switch v?.trimmingCharacters(in: .whitespaces).lowercased() {
+    case "none":   return "Без опыта"
+    case "1year":  return "Опыт от 1 года"
+    case "3years": return "Опыт от 3 лет"
+    case "5years": return "Опыт от 5 лет"
+    case nil, "":  return nil
+    default: return v
+    }
+}
+
 struct JobDetailView: View {
     let jobId: Int
     @State private var job: JobDetail?
@@ -51,7 +75,7 @@ struct JobDetailView: View {
                         Text(j.title ?? "—").font(.title2).bold()
                         if let s = salary(j.salaryFrom, j.salaryTo) { Text(s).font(.title3).foregroundColor(Brand.accent).bold() }
                         infoRow("Заведение", j.shop); infoRow("График", j.schedule)
-                        infoRow("Занятость", j.employmentType); infoRow("Опыт", j.experience); infoRow("Адрес", j.shopAddress)
+                        infoRow("Занятость", employmentLabel(j.employmentType)); infoRow("Опыт", experienceLabel(j.experience)); infoRow("Адрес", j.shopAddress)
                         if let d = j.description, !d.isEmpty { Text("Описание").font(.headline); Text(d).foregroundColor(.secondary) }
                         if let r = j.requirements, !r.isEmpty { Text("Требования").font(.headline); Text(r).foregroundColor(.secondary) }
                     }.padding()
