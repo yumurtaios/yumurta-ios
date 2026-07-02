@@ -66,6 +66,17 @@ private struct ReviewRow: View {
                     }
                 }
             }
+            // Ответ организации (Фаза 2.4)
+            if let reply = review.reply, !reply.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ответ организации").font(.caption).bold().foregroundColor(Brand.accent)
+                    Text(reply).font(.caption).foregroundColor(Brand.text)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Brand.card)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
             if let d = review.createdAt, !d.isEmpty {
                 Text(d).font(.caption2).foregroundColor(.secondary)
             }

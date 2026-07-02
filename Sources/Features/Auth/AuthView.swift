@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct AuthResult: Decodable { let token: String?; let accessToken: String?
+struct AuthResult: Decodable { let token: String?; let accessToken: String?; let refresh: String?
     var value: String? { token ?? accessToken } }
 struct OtpRequestResult: Decodable { let method: String?; let ttl: Int?; let debugCode: String? }
 
@@ -71,7 +71,7 @@ struct AuthView: View {
             do {
                 if mode == .password {
                     let r: AuthResult = try await API.shared.post("api/v1/auth/login", body: ["login": phone, "password": password])
-                    finish(r.value)
+                    finish(r.value, refresh: r.refresh)
                 } else if !codeSent {
                     let r: OtpRequestResult = try await API.shared.post("api/v1/auth/otp-request", body: ["phone": phone, "channel": "call"])
                     await MainActor.run {
@@ -81,16 +81,16 @@ struct AuthView: View {
                     }
                 } else {
                     let r: AuthResult = try await API.shared.post("api/v1/auth/otp-verify", body: ["phone": phone, "code": code, "name": name])
-                    finish(r.value)
+                    finish(r.value, refresh: r.refresh)
                 }
             } catch { await MainActor.run { self.error = error.localizedDescription; loading = false } }
         }
     }
-    private func finish(_ token: String?) {
+    private func finish(_ token: String?, refresh: String? = nil) {
         Task { @MainActor in
             loading = false
             guard let t = token else { error = "Не получили токен"; return }
-            session.signIn(t); dismiss()
+            session.signIn(t, refresh: refresh); dismiss()
         }
     }
 }

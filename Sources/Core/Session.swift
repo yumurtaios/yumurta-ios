@@ -17,6 +17,15 @@ final class Session: ObservableObject {
         // При 401 (истёкший токен) аккуратно выходим из аккаунта.
         API.shared.onUnauthorized = { [weak self] in self?.signOut() }
     }
-    func signIn(_ token: String) { self.token = token; UserDefaults.standard.set(token, forKey: "token") }
-    func signOut() { token = nil; UserDefaults.standard.removeObject(forKey: "token") }
+    /// refresh — токен продления (30 дней): API тихо обновляет access при 401 (security-аудит).
+    func signIn(_ token: String, refresh: String? = nil) {
+        self.token = token
+        UserDefaults.standard.set(token, forKey: "token")
+        if let r = refresh, !r.isEmpty { UserDefaults.standard.set(r, forKey: "refresh_token") }
+    }
+    func signOut() {
+        token = nil
+        UserDefaults.standard.removeObject(forKey: "token")
+        UserDefaults.standard.removeObject(forKey: "refresh_token")
+    }
 }

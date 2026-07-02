@@ -59,6 +59,29 @@ struct LenientInt: Codable, Hashable {
     }
 }
 
+/// ДЕНЬГИ (Фаза 1.9 аудита, канон SKILL.md): точный Decimal вместо Double.
+/// Основной путь — из строки "0.00" БЕЗ потери точности (Decimal(string:)),
+/// запасные — из Int/Double. Для всех новых денежных полей моделей использовать
+/// именно @LenientDecimal; существующие @LenientDouble-деньги мигрируются
+/// поэтапно (этап 2 — вместе со сборкой в Xcode).
+@propertyWrapper
+struct LenientDecimal: Codable, Hashable {
+    var wrappedValue: Decimal?
+    init(wrappedValue: Decimal?) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { wrappedValue = nil }
+        else if let s = try? c.decode(String.self), let d = Decimal(string: s) { wrappedValue = d } // без потери точности
+        else if let i = try? c.decode(Int.self) { wrappedValue = Decimal(i) }
+        else if let dbl = try? c.decode(Double.self) { wrappedValue = Decimal(dbl) }               // запасной путь
+        else { wrappedValue = nil }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        if let v = wrappedValue { try c.encode("\(v)") } else { try c.encodeNil() }
+    }
+}
+
 extension KeyedDecodingContainer {
     /// Чтобы отсутствующий ключ давал nil, а не ошибку «keyNotFound».
     func decode(_ type: LenientDouble.Type, forKey key: Key) throws -> LenientDouble {
@@ -69,5 +92,8 @@ extension KeyedDecodingContainer {
     }
     func decode(_ type: LenientInt.Type, forKey key: Key) throws -> LenientInt {
         (try? decodeIfPresent(type, forKey: key)) ?? LenientInt(wrappedValue: nil)
+    }
+    func decode(_ type: LenientDecimal.Type, forKey key: Key) throws -> LenientDecimal {
+        (try? decodeIfPresent(type, forKey: key)) ?? LenientDecimal(wrappedValue: nil)
     }
 }

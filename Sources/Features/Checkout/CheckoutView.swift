@@ -25,6 +25,7 @@ struct CheckoutView: View {
     @State private var delivery = "delivery"
     @State private var payment = "cash"
     @Environment(\.openURL) private var openURL
+    @State private var payLink: PayLink?   // страница оплаты во встроенном браузере (Фаза 2.9)
     @State private var shop: ShopDetail?
     private var fee: Double { Fees.service(subtotal: cart.total, shop: shop) }
     @State private var comment = ""
@@ -265,8 +266,9 @@ struct CheckoutView: View {
                     }
                     deliverySection
                     Section("Оплата") {
+                        // СБП — первой (Фаза 2.9): конверсия СБП в РФ выше карты.
                         Picker("", selection: $payment) {
-                            Text("Наличные").tag("cash"); Text("Картой").tag("card_courier"); Text("Онлайн").tag("online_card")
+                            Text("СБП").tag("sbp"); Text("Онлайн").tag("online_card"); Text("Наличные").tag("cash"); Text("Картой").tag("card_courier")
                         }.pickerStyle(.segmented)
                     }
                     Section("Время") {
@@ -331,6 +333,8 @@ struct CheckoutView: View {
                     refreshPromo()
                 }
                 .onChange(of: delivery) { _ in refreshPromo() }
+                // Оплата во встроенном браузере (Фаза 2.9).
+                .sheet(item: $payLink) { link in SafariView(url: link.url).ignoresSafeArea() }
             }
         }
     }
@@ -431,11 +435,14 @@ struct CheckoutView: View {
                     Track.purchase(orderId: r.id ?? 0, value: payTotal)
                     cart.clear(); result = r; placing = false; AppReview.recordOrderAndMaybeAsk()
                 }
-                // Онлайн-оплата картой: получаем ссылку YooKassa и открываем её.
+                // Онлайн-оплата (Фаза 2.9): ссылка YooKassa открывается во ВСТРОЕННОМ
+                // браузере (SFSafariViewController) — пользователь не теряет приложение.
+                // ВАЖНО: только online_card. "sbp" — прямой перевод продавцу по его QR
+                // (бизнес-модель: оплата напрямую клиент↔продавец), YooKassa не участвует.
                 if payment == "online_card", let oid = r.id,
                    let pay: PayOnlineResp = try? await API.shared.post("api/v1/orders/\(oid)/pay-online"),
                    let link = pay.confirmationUrl, let url = URL(string: link) {
-                    await MainActor.run { openURL(url) }
+                    await MainActor.run { payLink = PayLink(url: url) }
                 }
             } catch { await MainActor.run { Haptics.error(); self.error = error.localizedDescription; placing = false } }
         }

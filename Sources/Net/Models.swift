@@ -27,6 +27,8 @@ struct Shop: Codable, Identifiable, Hashable {
     let id: Int; let slug: String?; let name: String?; let logo: String?; let cover: String?; let banner: String?
     @LenientDouble var rating: Double?; let category: String?; let deliveryTime: String?; let isOpen: Bool?; let shopMode: String?; let address: String?
     @LenientInt var avgCookTime: Int?; @LenientInt var reviewsCount: Int?
+    // Буст-продвижение (Фаза 3.1, аддитивно): 1 = показать бейдж «Реклама».
+    @LenientInt var isPromoted: Int?
 }
 // Категория организации (магазин/услуга). Ключи snake_case декодируются авто-конвертером — CodingKeys НЕ добавляем.
 struct OrgCategory: Codable, Identifiable, Hashable {
@@ -199,6 +201,14 @@ struct CatalogItem: Codable, Hashable {
     let type: String?; let shopName: String?; let shopSlug: String?; let photo: String?; let category: String?
     var uid: String { "\(type ?? "p")-\(id)" }
 }
+
+// Личные рекомендации (Фаза 1.5): GET /api/v1/recommendations.
+// popular — товары по истории заказов (та же форма, что CatalogItem),
+// ordered_again — магазины, где пользователь уже заказывал.
+struct RecommendationsResp: Codable {
+    let orderedAgain: [Shop]?
+    let popular: [CatalogItem]?
+}
 struct Slot: Codable, Identifiable { let id: Int; let timeStart: String?; let timeEnd: String? }
 
 // ---- Подарочные карты ----
@@ -212,6 +222,8 @@ struct Review: Codable, Identifiable {
     var id: String { "\(author ?? "")-\(createdAt ?? "")" }
     @LenientInt var ratingOverall: Int?; let text: String?; let author: String?; @LenientInt var isVerified: Int?; let createdAt: String?
     let photos: [String]?
+    // Ответ продавца (Фаза 2.4, аддитивно): nil = ответа нет.
+    let reply: String?; let replyAt: String?
 }
 
 // ---- Тела запросов (camelCase -> snake_case автоматически) ----
@@ -248,6 +260,8 @@ struct PromoCheckBody: Encodable {
 struct PromoResult: Decodable { @LenientDouble var discount: Double?; let type: String? }
 struct ReviewBody: Encodable { let shopId: Int?; let orderId: Int?; let ratingOverall: Int; let text: String?; let photos: [String]? }
 struct ComplaintBody: Encodable { let targetType: String; let targetId: Int; let reason: String }
+// Жалоба с текстом (Фаза 3+): сервер принимает опциональный text — аддитивно.
+struct ComplaintFullBody: Encodable { let targetType: String; let targetId: Int; let reason: String; let text: String? }
 struct PushBody: Encodable { let token: String; let platform: String }
 struct AddressBody: Encodable {
     let label: String?; let city: String?; let street: String?; let house: String?

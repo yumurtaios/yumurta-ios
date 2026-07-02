@@ -49,14 +49,28 @@ struct TrackView: View {
         .onDisappear { timer?.invalidate() }
     }
 
+    /// Максимальный id полученного сообщения — для инкрементального polling (Фаза 1.10).
+    @State private var lastChatId = 0
+
     private func load() async {
         if let t: TrackData = try? await API.shared.get("api/v1/orders/\(orderId)/track") {
             track = t
             if let lat = t.courierLat, let lng = t.courierLng {
-                region.center = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+                // Сглаживание маркера (Фаза 3.8): плавно перемещаем центр карты между
+                // опросами (8с) вместо скачка. ETA (t.etaMinutes) уже показывается в шапке.
+                withAnimation(.easeInOut(duration: 1.0)) {
+                    region.center = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+                }
             }
         }
-        if let m: [ChatMessage] = try? await API.shared.list("api/v1/orders/\(orderId)/chat") { messages = m }
+        // ?after_id=N (аддитивно): первый запрос — вся история, дальше только новые.
+        let path = lastChatId > 0
+            ? "api/v1/orders/\(orderId)/chat?after_id=\(lastChatId)"
+            : "api/v1/orders/\(orderId)/chat"
+        if let m: [ChatMessage] = try? await API.shared.list(path), !m.isEmpty {
+            if lastChatId == 0 { messages = m } else { messages.append(contentsOf: m) }
+            lastChatId = max(lastChatId, m.compactMap { $0.id }.max() ?? 0)
+        }
     }
     private func send() {
         let text = draft; draft = ""

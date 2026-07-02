@@ -9,6 +9,7 @@ struct OrderDetailView: View {
     @State private var showNps = false
     @State private var showReview = false
     @State private var showReturn = false
+    @State private var showComplaint = false
 
     var body: some View {
         Group {
@@ -52,6 +53,8 @@ struct OrderDetailView: View {
                             Button { showReview = true } label: { Label("Оставить отзыв", systemImage: "star") }
                         }
                         Button { showReturn = true } label: { Label("Оформить возврат", systemImage: "arrow.uturn.left") }
+                        // «Пожаловаться» (ComplaintBody в API уже был — теперь есть UI).
+                        Button { showComplaint = true } label: { Label("Пожаловаться", systemImage: "exclamationmark.bubble") }
                         if canCancel(o.status) {
                             Button(role: .destructive) { cancel() } label: { Label("Отменить", systemImage: "xmark.circle") }
                         }
@@ -64,6 +67,7 @@ struct OrderDetailView: View {
         .sheet(isPresented: $showNps) { NpsSheet(orderId: orderId) }
         .sheet(isPresented: $showReview) { ReviewSheet(orderId: orderId) }
         .sheet(isPresented: $showReturn) { ReturnCreateView(orderId: orderId) }
+        .sheet(isPresented: $showComplaint) { ComplaintSheet(orderId: orderId, shopName: order?.shopName) }
         .task { await load() }
     }
     private func isDone(_ s: String?) -> Bool { ["done", "delivered", "completed"].contains(s ?? "") }
@@ -165,6 +169,51 @@ struct ReviewSheet: View {
         Task {
             try? await API.shared.postVoid("api/v1/reviews", body: ReviewBody(shopId: nil, orderId: orderId, ratingOverall: rating, text: text.isEmpty ? nil : text, photos: photos.isEmpty ? nil : photos))
             await MainActor.run { dismiss() }
+        }
+    }
+}
+
+/// Жалоба по заказу (Фаза 3+): POST /api/v1/complaints (эндпоинт существовал, UI не было).
+struct ComplaintSheet: View {
+    let orderId: Int
+    let shopName: String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason = "quality"
+    @State private var text = ""
+    @State private var sending = false
+    private let reasons: [(String, String)] = [
+        ("quality", "Качество товара/блюда"),
+        ("delivery", "Проблема с доставкой"),
+        ("service", "Обслуживание"),
+        ("wrong_items", "Не тот состав заказа"),
+        ("other", "Другое"),
+    ]
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let n = shopName { Section { HStack { Text("Заведение"); Spacer(); Text(n).foregroundColor(.secondary) } } }
+                Section("Причина") {
+                    Picker("Причина", selection: $reason) {
+                        ForEach(reasons, id: \.0) { r in Text(r.1).tag(r.0) }
+                    }.pickerStyle(.inline).labelsHidden()
+                }
+                Section("Что случилось?") {
+                    TextField("Опишите проблему", text: $text, axis: .vertical).lineLimit(3...6)
+                }
+                Button(action: send) {
+                    HStack { Spacer(); if sending { ProgressView() } else { Text("Отправить жалобу").bold() }; Spacer() }
+                }.disabled(sending || text.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .navigationTitle("Жалоба").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } } }
+        }
+    }
+    private func send() {
+        sending = true
+        Task {
+            // target_type='order' — модератор увидит контекст заказа в админке жалоб.
+            try? await API.shared.postVoid("api/v1/complaints", body: ComplaintFullBody(targetType: "order", targetId: orderId, reason: reason, text: text))
+            await MainActor.run { Haptics.success(); dismiss() }
         }
     }
 }

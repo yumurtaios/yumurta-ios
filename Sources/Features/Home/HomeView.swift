@@ -17,6 +17,7 @@ struct HomeView: View {
     @State private var route: HomeRoute?
     @State private var typeFilter = "all"
     @State private var popular: [CatalogItem] = []
+    @State private var forYou: [CatalogItem] = []   // «Для вас» — личные рекомендации (Фаза 1.5)
     @State private var sortBy = "default"
     @State private var openOnly = false
     @State private var recentOrders: [Order] = []
@@ -56,6 +57,25 @@ struct HomeView: View {
                                                         }
                                                     }
                                                     .padding(10).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14))
+                                                }.buttonStyle(.plain)
+                                            }
+                                        }.padding(.horizontal)
+                                    }
+                                }.padding(.top, 8)
+                            }
+                            // «Для вас» — личные рекомендации по истории заказов (Фаза 1.5, только авторизованным).
+                            if !forYou.isEmpty {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("Для вас").font(.headline).padding(.horizontal)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 12) {
+                                            ForEach(forYou, id: \.uid) { it in
+                                                Button { route = .product(ProductRoute(id: it.id, shopId: nil, shopName: it.shopName)) } label: {
+                                                    VStack(alignment: .leading, spacing: 4) {
+                                                        RemoteImage(path: it.photo).frame(width: 140, height: 110).clipped().clipShape(RoundedRectangle(cornerRadius: 12))
+                                                        Text(it.name ?? "—").font(.caption).foregroundColor(Brand.text).lineLimit(2).frame(width: 140, alignment: .leading)
+                                                        Text(Money.rub(it.price)).font(.caption).bold().foregroundColor(Brand.accent)
+                                                    }.frame(width: 140)
                                                 }.buttonStyle(.plain)
                                             }
                                         }.padding(.horizontal)
@@ -185,7 +205,9 @@ struct HomeView: View {
         case "reviews": list.sort { ($0.reviewsCount ?? 0) > ($1.reviewsCount ?? 0) }
         default: break
         }
-        return list
+        // Продвигаемые (Фаза 3.1) — первыми при любой сортировке.
+        // Партиционирование, НЕ sort: Swift sort нестабилен, порядок внутри групп сохраняем.
+        return list.filter { ($0.isPromoted ?? 0) == 1 } + list.filter { ($0.isPromoted ?? 0) != 1 }
     }
     private var sortLabel: String {
         switch sortBy {
@@ -315,7 +337,11 @@ struct HomeView: View {
             if session.isLoggedIn {
                 let orders: [Order] = (try? await API.shared.list("api/v1/orders")) ?? []
                 recentOrders = Array(orders.prefix(6))
-            } else { recentOrders = [] }
+                // «Для вас» — личные рекомендации (Фаза 1.5); при ошибке/пустоте секция просто скрыта.
+                if let rec: RecommendationsResp = try? await API.shared.get("api/v1/recommendations", query: pq) {
+                    forYou = rec.popular ?? []
+                }
+            } else { recentOrders = []; forYou = [] }
         } catch { self.error = error.localizedDescription }
         loading = false
     }
@@ -357,6 +383,16 @@ struct ShopCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             RemoteImage(path: shop.cover ?? shop.banner ?? shop.logo).frame(height: 150).frame(maxWidth: .infinity).clipped()
+                .overlay(alignment: .topTrailing) {
+                    // Бейдж «Реклама» (Фаза 3.1): обязателен для продвигаемых позиций.
+                    if (shop.isPromoted ?? 0) == 1 {
+                        Text("Реклама").font(.caption2).foregroundColor(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color.black.opacity(0.6))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .padding(8)
+                    }
+                }
             HStack(spacing: 12) {
                 RemoteImage(path: shop.logo).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 2) {

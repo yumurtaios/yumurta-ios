@@ -22,22 +22,10 @@ struct SearchView: View {
     @State private var ratingMin: Double? = nil
     @State private var sortMode: String? = nil
 
-    // Клиентская фильтрация найденного набора (как на сайте и в Android).
-    private var filteredProducts: [Product] {
-        var x = products
-        if let lo = Double(priceMin) { x = x.filter { ($0.price ?? 0) >= lo } }
-        if let hi = Double(priceMax) { x = x.filter { ($0.price ?? 0) <= hi } }
-        switch sortMode {
-        case "price_asc":  x.sort { ($0.price ?? 0) < ($1.price ?? 0) }
-        case "price_desc": x.sort { ($0.price ?? 0) > ($1.price ?? 0) }
-        default: break
-        }
-        return x
-    }
-    private var filteredShops: [Shop] {
-        guard let rm = ratingMin else { return shops }
-        return shops.filter { ($0.rating ?? 0) >= rm }
-    }
+    // Фильтры применяет СЕРВЕР (Фаза 1.4): /search/smart?price_min&price_max&rating&sort —
+    // фильтрация ДО LIMIT (честная выдача, а не пост-фильтр по первым 20 результатам).
+    private var filteredProducts: [Product] { products }
+    private var filteredShops: [Shop] { shops }
     @ViewBuilder private func filterChip(_ title: String, _ on: Bool, _ tap: @escaping () -> Void) -> some View {
         Button(action: tap) {
             Text(title).font(.caption)
@@ -83,14 +71,16 @@ struct SearchView: View {
                         VStack(spacing: 8) {
                             HStack {
                                 TextField("Цена от", text: $priceMin).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                                    .onChange(of: priceMin) { _ in requery() }
                                 TextField("до", text: $priceMax).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                                    .onChange(of: priceMax) { _ in requery() }
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
-                                    filterChip("4★+", ratingMin == 4) { ratingMin = ratingMin == 4 ? nil : 4 }
-                                    filterChip("4.5★+", ratingMin == 4.5) { ratingMin = ratingMin == 4.5 ? nil : 4.5 }
-                                    filterChip("Дешевле", sortMode == "price_asc") { sortMode = sortMode == "price_asc" ? nil : "price_asc" }
-                                    filterChip("Дороже", sortMode == "price_desc") { sortMode = sortMode == "price_desc" ? nil : "price_desc" }
+                                    filterChip("4★+", ratingMin == 4) { ratingMin = ratingMin == 4 ? nil : 4; requery() }
+                                    filterChip("4.5★+", ratingMin == 4.5) { ratingMin = ratingMin == 4.5 ? nil : 4.5; requery() }
+                                    filterChip("Дешевле", sortMode == "price_asc") { sortMode = sortMode == "price_asc" ? nil : "price_asc"; requery() }
+                                    filterChip("Дороже", sortMode == "price_desc") { sortMode = sortMode == "price_desc" ? nil : "price_desc"; requery() }
                                 }
                             }
                         }
@@ -138,15 +128,30 @@ struct SearchView: View {
         }
     }
 
-    private func search() async {
+    /// Перезапрос при смене фильтра (с тем же дебаунсом, без записи в историю).
+    private func requery() {
+        searchTask?.cancel()
+        searchTask = Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if !Task.isCancelled { await search(recordHistory: false) }
+        }
+    }
+
+    private func search(recordHistory: Bool = true) async {
         let query = q.trimmingCharacters(in: .whitespaces)
         guard query.count >= 2 else { shops = []; products = []; return }
         loading = true
         do {
-            let r: SearchResult = try await API.shared.get("api/v1/search/smart", query: ["q": query])
+            // Аддитивные серверные фильтры (Фаза 1.4): сервер фильтрует до LIMIT.
+            var params: [String: String] = ["q": query]
+            if !priceMin.isEmpty { params["price_min"] = priceMin }
+            if !priceMax.isEmpty { params["price_max"] = priceMax }
+            if let rm = ratingMin { params["rating"] = String(rm) }
+            if let sm = sortMode { params["sort"] = sm }
+            let r: SearchResult = try await API.shared.get("api/v1/search/smart", query: params)
             shops = r.shops ?? []; products = r.products ?? []
-            if !shops.isEmpty || !products.isEmpty { SearchHistoryStore.add(query); history = SearchHistoryStore.load() }
-            Track.search(query)
+            if recordHistory && (!shops.isEmpty || !products.isEmpty) { SearchHistoryStore.add(query); history = SearchHistoryStore.load() }
+            if recordHistory { Track.search(query) }
             await loadPhotoMap()                 // на случай, если ещё не загрузили
         } catch { shops = []; products = [] }
         loading = false

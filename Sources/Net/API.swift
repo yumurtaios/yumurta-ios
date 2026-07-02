@@ -88,7 +88,7 @@ final class API {
         throw lastError
     }
 
-    private func perform<T: Decodable>(_ req: URLRequest, as type: T.Type) async throws -> T {
+    private func perform<T: Decodable>(_ req: URLRequest, as type: T.Type, isRetryAfterRefresh: Bool = false) async throws -> T {
         let data: Data; let resp: URLResponse
         do {
             (data, resp) = try await session.data(for: req)
@@ -103,6 +103,15 @@ final class API {
 
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 {
+            // Тихое продление access-токена (security-аудит): refresh → один повтор запроса.
+            // Позволяет серверу сократить JWT_EXPIRES до часов без массовых разлогинов.
+            if !isRetryAfterRefresh,
+               !(req.url?.path.hasSuffix("/auth/refresh") ?? false),
+               let newToken = await refreshAccessToken() {
+                var retry = req
+                retry.setValue("Bearer \(newToken)", forHTTPHeaderField: "Authorization")
+                return try await perform(retry, as: type, isRetryAfterRefresh: true)
+            }
             if let handler = onUnauthorized { await MainActor.run { handler() } }
             throw APIError.unauthorized
         }
@@ -119,6 +128,35 @@ final class API {
             if status >= 400 { throw APIError.server("Ошибка \(status)") }
             throw APIError.decoding
         }
+    }
+
+    // ── Тихое продление access-токена (security-аудит) ──────────────────────
+    // Single-flight: параллельные 401 ждут один общий refresh-вызов.
+    private var refreshTask: Task<String?, Never>?
+
+    private func refreshAccessToken() async -> String? {
+        if let running = refreshTask { return await running.value }
+        let task = Task<String?, Never> { [weak self] () -> String? in
+            guard let self = self,
+                  let refresh = UserDefaults.standard.string(forKey: "refresh_token"),
+                  !refresh.isEmpty,
+                  let url = URL(string: API.base + "/api/v1/auth/refresh") else { return nil }
+            var req = URLRequest(url: url)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: ["refresh_token": refresh])
+            struct RefreshResp: Decodable { let token: String? }
+            guard let (data, resp) = try? await self.session.data(for: req),
+                  (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let env = try? self.decoder.decode(APIEnvelope<RefreshResp>.self, from: data),
+                  let token = env.data?.token, !token.isEmpty else { return nil }
+            UserDefaults.standard.set(token, forKey: "token")
+            return token
+        }
+        refreshTask = task
+        let result = await task.value
+        refreshTask = nil
+        return result
     }
 
     func get<T: Decodable>(_ path: String, query: [String: String] = [:]) async throws -> T {

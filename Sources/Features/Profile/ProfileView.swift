@@ -34,6 +34,7 @@ struct ProfileView: View {
                             }
                         }
                         Section {
+                            NavigationLink { PlusView() } label: { Label("Yumurta Plus ✨", systemImage: "sparkles") }
                             NavigationLink { LoyaltyView() } label: { Label("Уровень лояльности", systemImage: "crown.fill") }
                             NavigationLink { ReferralView() } label: { Label("Пригласить друга", systemImage: "gift.fill") }
                             NavigationLink { EditProfileView() } label: { Label("Редактировать профиль", systemImage: "person.text.rectangle") }
