@@ -1,4 +1,6 @@
 workflows:
+
+  # ── Старый воркфлоу: быстрая проверка сборки без подписи ──────────────
   ios-unsigned:
     name: Yumurta iOS — неподписанный IPA
     max_build_duration: 60
@@ -46,3 +48,46 @@ workflows:
     artifacts:
       - "*.ipa"
       - /tmp/xcodebuild_logs/*.log
+
+  # ── Новый воркфлоу: подписанный IPA + заливка в TestFlight ────────────
+  ios-release:
+    name: Yumurta iOS — App Store (подписанный)
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Codemagic          # ← имя интеграции из Codemagic (см. ниже)
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: ru.marketplace.client
+      vars:
+        XCODE_PROJECT: "YumurtaClient.xcodeproj"
+        XCODE_SCHEME: "YumurtaClient"
+        APP_STORE_APPLE_ID: 6787053938       # ← сюда позже вставим Apple ID приложения (после Шага 5)
+    scripts:
+      - name: Установить XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Сгенерировать Xcode-проект из project.yml
+        script: |
+          xcodegen generate
+      - name: Подтянуть Swift-пакеты (Firebase)
+        script: |
+          xcodebuild -resolvePackageDependencies \
+            -project "$XCODE_PROJECT" -scheme "$XCODE_SCHEME" || true
+      - name: Настроить подпись (provisioning profiles)
+        script: |
+          xcode-project use-profiles
+      - name: Собрать подписанный IPA
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

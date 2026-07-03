@@ -40,7 +40,7 @@ targets:
     entitlements:
       path: Generated/YumurtaClient.entitlements
       properties:
-        aps-environment: development
+        aps-environment: production
         com.apple.developer.applesignin: [Default]
         com.apple.developer.associated-domains: [applinks:yumurta.ru]
     settings:
@@ -52,6 +52,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
   # Rich push (Фаза 2.3): расширение скачивает картинку из data.image / fcm_options.image
   NotificationService:
     type: app-extension
@@ -72,6 +73,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: 1
         SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
   YumurtaWidgets:
     type: app-extension
     platform: iOS
@@ -92,3 +94,4 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: 1
         SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
