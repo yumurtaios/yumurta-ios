@@ -271,6 +271,8 @@ struct HomeView: View {
             guard typeFilter != value else { return }
             typeFilter = value
             selectedCat = nil; selectedCatName = nil; cats = []; shops = []
+            // Пересобираем секции «Заказать снова / Популярное / Для вас» под новый тип.
+            Task { await loadSections() }
             Task { await loadShops() }
         } label: {
             Text(title)
@@ -299,6 +301,7 @@ struct HomeView: View {
             List(filteredCities) { c in
                 Button {
                     session.cityId = c.id; session.cityName = c.name; showCityPicker = false
+                    Task { await loadSections() }
                     Task { await loadShops() }
                 } label: {
                     HStack(spacing: 12) {
@@ -332,18 +335,26 @@ struct HomeView: View {
             cities = try await c; banners = (try? await b) ?? []
             if session.cityId == nil, let first = cities.first { session.cityId = first.id; session.cityName = first.name }
             await loadShops()
-            var pq: [String: String] = [:]; if let cid = session.cityId { pq["city_id"] = String(cid) }
-            popular = (try? await API.shared.list("api/v1/popular", query: pq)) ?? []
-            if session.isLoggedIn {
-                let orders: [Order] = (try? await API.shared.list("api/v1/orders")) ?? []
-                recentOrders = Array(orders.prefix(6))
-                // «Для вас» — личные рекомендации (Фаза 1.5); при ошибке/пустоте секция просто скрыта.
-                if let rec: RecommendationsResp = try? await API.shared.get("api/v1/recommendations", query: pq) {
-                    forYou = rec.popular ?? []
-                }
-            } else { recentOrders = []; forYou = [] }
+            await loadSections()
         } catch { self.error = error.localizedDescription }
         loading = false
+    }
+
+    // Секции «Заказать снова» / «Популярное в городе» / «Для вас» — фильтруются по выбранному типу.
+    // typeFilter "all" → без фильтра (как раньше); иначе ?type=store|restaurant|service
+    // (сервер маппит в shops.type — контракт аддитивный). При ошибке/пустоте секция просто скрыта.
+    private func loadSections() async {
+        var q: [String: String] = [:]
+        if let cid = session.cityId { q["city_id"] = String(cid) }
+        if typeFilter != "all" { q["type"] = typeFilter }
+        popular = (try? await API.shared.list("api/v1/popular", query: q)) ?? []
+        if session.isLoggedIn {
+            let orders: [Order] = (try? await API.shared.list("api/v1/orders", query: q)) ?? []
+            recentOrders = Array(orders.prefix(6))
+            if let rec: RecommendationsResp = try? await API.shared.get("api/v1/recommendations", query: q) {
+                forYou = rec.popular ?? []
+            } else { forYou = [] }
+        } else { recentOrders = []; forYou = [] }
     }
     private func loadShops() async {
         do {
