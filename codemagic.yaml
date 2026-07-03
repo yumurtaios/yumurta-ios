@@ -55,7 +55,7 @@ workflows:
     max_build_duration: 90
     instance_type: mac_mini_m2
     integrations:
-      app_store_connect: Codemagic          # ← имя интеграции из Codemagic (см. ниже)
+      app_store_connect: Codemagic          # имя интеграции в Codemagic (Settings → Team integrations)
     environment:
       xcode: latest
       ios_signing:
@@ -64,7 +64,7 @@ workflows:
       vars:
         XCODE_PROJECT: "YumurtaClient.xcodeproj"
         XCODE_SCHEME: "YumurtaClient"
-        APP_STORE_APPLE_ID: 6787053938       # ← сюда позже вставим Apple ID приложения (после Шага 5)
+        APP_STORE_APPLE_ID: 6787053938
     scripts:
       - name: Установить XcodeGen
         script: |
@@ -72,6 +72,16 @@ workflows:
       - name: Сгенерировать Xcode-проект из project.yml
         script: |
           xcodegen generate
+      - name: Создать сертификат и профили (все 3 бандла)
+        script: |
+          app-store-connect fetch-signing-files "ru.marketplace.client" \
+            --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "ru.marketplace.client.notificationservice" \
+            --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "ru.marketplace.client.widgets" \
+            --type IOS_APP_STORE --create
+          keychain initialize
+          keychain add-certificates
       - name: Подтянуть Swift-пакеты (Firebase)
         script: |
           xcodebuild -resolvePackageDependencies \
